@@ -1,0 +1,22 @@
+<UserControl x:Class="PathOfTheInfinite.Controls.CharacterPortrait"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <!--
+            The art PNGs are already alpha-transparent (background removed) — plain
+            SourceOver compositing (the default, no extra work needed) already gives the
+            "inked directly onto the page" look, since only the black linework itself
+            composites over whatever's beneath it. A true multiply blend (which would also
+            let the parchment's tint/shadows show faintly through the ink itself) needs a
+            custom pixel-shader ShaderEffect in classic WPF — there's no built-in blend-mode
+            property — and isn't implemented here since it needs a real compile/test pass
+            I can't do from this environment. Worth trying the plain composite first; it may
+            already look right given the art's already transparent.
+        -->
+        <Image x:Name="PartImage" Stretch="Uniform" RenderTransformOrigin="0.5,0.5">
+            <Image.RenderTransform>
+                <ScaleTransform x:Name="PartFlipTransform" ScaleX="1" ScaleY="1"/>
+            </Image.RenderTransform>
+        </Image>
+    </Grid>
+</UserControl>

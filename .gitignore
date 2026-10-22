@@ -1,0 +1,52 @@
+# Visual Studio / .NET build output
+[Bb]in/
+[Oo]bj/
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+artifacts/
+
+# Visual Studio user state
+.vs/
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+# Test output
+[Tt]est[Rr]esult*/
+*.trx
+*.VisualState.xml
+TestResult.xml
+
+# NuGet
+*.nupkg
+*.snupkg
+nupkg/
+
+# Local models / caches (normally stored under %UserProfile%\SharpMind\Models)
+*.gguf
+*.smm
+*.bin
+*.cache
+
+# Local settings and save games (normally stored under %UserProfile%\PathOfTheInfinite)
+AppSettings.json
+SaveGame/
+*.game
+
+# Logs
+*.log
+logs/
+
+# OS / editor noise
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/

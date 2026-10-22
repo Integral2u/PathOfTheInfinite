@@ -1,0 +1,25 @@
+﻿<UserControl x:Class="PathOfTheInfinite.States.MainMenuView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+xmlns:controls="clr-namespace:PathOfTheInfinite.Controls">
+    <Grid>
+        <Viewbox Stretch="Uniform">
+            <Grid Width="1408" Height="768" Background="Black">
+                <Image Source="/States/Blank.png" Stretch="Fill" Width="1408" Height="768" />
+                <StackPanel Margin="180,50,0,0" Width="500" Height="620" Orientation="Vertical" HorizontalAlignment="Left" VerticalAlignment="Top">
+                    <Image Source="/States/Title Full  Dragon Shadow.png"/>
+                    <controls:SimpleButton  x:Name="NewButton" Text="NEW" OnClick="NewButton_OnClick"/>
+                    <controls:SimpleButton  x:Name="ContinueButton" Text="CONTINUE" OnClick="ContinueButton_OnClick"/>
+                    <controls:SimpleButton  x:Name="LoadButton" Text="LOAD" OnClick="LoadButton_OnClick"/>
+                    <controls:SimpleButton  x:Name="SettingsButton" Text="SETTINGS" OnClick="SettingsButton_OnClick"/>
+                    <controls:SimpleButton  x:Name="SponsorButton" Text="♡ SUPPORT" OnClick="SupportButton_OnClick"/>
+                    <controls:SimpleButton  x:Name="ExitButton" Text="EXIT" OnClick="ExitButton_OnClick"/>
+                </StackPanel>
+                <Grid Margin="530,20,0,0" Width="500" Height="550">
+                    <ContentControl x:Name="PartHostA"/>
+                    <ContentControl x:Name="PartHostB" Opacity="0"/>
+                </Grid>
+            </Grid>
+        </Viewbox>
+    </Grid>
+</UserControl>

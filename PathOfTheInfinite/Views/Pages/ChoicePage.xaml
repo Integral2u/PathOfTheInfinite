@@ -1,0 +1,28 @@
+﻿<UserControl x:Class="PathOfTheInfinite.Views.Pages.ChoicePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:PathOfTheInfinite.Views.Pages" xmlns:controls="clr-namespace:PathOfTheInfinite.Controls"
+             mc:Ignorable="d" 
+             Height="580" Width="500" d:Background="AntiqueWhite">
+    <Grid>
+        <StackPanel VerticalAlignment="Center">
+            <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" Text="Choose your Path" Foreground="#28211A" FontFamily="Georgia" FontSize="38"/>
+            <Border Grid.Row="1" BorderBrush="#28211A" BorderThickness="1,0,1,0" Margin="10">
+                <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="Choices" HorizontalAlignment="Stretch" Orientation="Vertical">
+                        <d:StackPanel HorizontalAlignment="Stretch" Orientation="Vertical">
+                            <controls:TextImageButton Text="Go Left" Source="/Assets/Icons/BlankPage.png" />
+                            <controls:TextImageButton Text="Go Right" Source="/Assets/Icons/BlankPage.png" />
+                            <controls:TextImageButton Text="Battle" Source="/Assets/Icons/Monsters.png" />
+                            <controls:TextImageButton Text="Gamble" Source="/Assets/Icons/Luck.png" />
+                            <controls:TextImageButton Text="Shop" Source="/Assets/Icons/Shop.png" />
+                            <controls:TextImageButton Text="Ability" Source="/Assets/Icons/Character.png" />
+                        </d:StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </StackPanel>
+    </Grid>
+</UserControl>

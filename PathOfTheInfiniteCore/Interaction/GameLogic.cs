@@ -1,0 +1,100 @@
+﻿using PathOfTheInfiniteCore.World;
+using System.Text;
+
+namespace PathOfTheInfiniteCore.Interaction
+{
+    public enum BattleResult
+    {
+        Unresolved,
+        PlayerWins,
+        EnemyWins,
+        Ended
+    }
+    public class GameLogic
+    {
+        public const int InitialPlayerPoints = 30 * 4;
+        public const int ExtraPlayerPointsPerBook = 4; //+roll
+        public const int ReduceHealthEveryNthTurn = 3;
+        public const int TargetTurns = 40; // story driven by agent.
+        
+        //generate enemystats based on turns and level
+        public EnemySheet GenerateStats(SaveGame saveGame, string name, string? image)
+        {
+            int turn = Math.Min(saveGame.Turn, TargetTurns);
+            int points = Math.Max(((InitialPlayerPoints) + (saveGame.CharacterSheet.Level)) * (turn / TargetTurns), 20);
+            var split = Random.Shared.NextDouble() * 0.6;
+            var skill = (int)Math.Floor(((0.2 + split) * points) + 0.5);
+            var stamina = (int)Math.Floor(((0.2 + (0.6 - split)) * points) + 0.5);
+            return new EnemySheet()
+            {
+                Name = name,
+                Image = image,
+                StartSkill = skill,
+                Skill = skill,
+                StartStamina = stamina,
+                Stamina = stamina
+            };
+        }
+
+        //Called before prompt back to Dungeon master as may result in out of health and death.
+        public string EndTurn(StoryEngine story, string prompt)
+        {
+            //update buffs
+            var appendPrompt = new StringBuilder(prompt);
+            story.SaveGame.Turn++;
+            if (story.SaveGame.Turn % ReduceHealthEveryNthTurn == 0)
+            {
+                story.SaveGame.CharacterSheet.Health--;
+            }
+            if (story.SaveGame.CharacterSheet.Health <= 0)
+            {
+                story.SaveGame.CharacterSheet.Stamina--;
+            }
+            if (story.SaveGame.CharacterSheet.Stamina <= 0)
+            {
+                appendPrompt.AppendLine("Health has ended, your adventure ends here.");
+            }
+            return appendPrompt.ToString();
+        }
+        //typically enemyRollx would be Random.Shared.Next(1, 7);
+        public BattleResult ProcessBattleTurn(CharacterSheet player, int playerRoll1, int playerRoll2, EnemySheet enemy, int enemyRoll1, int enemyRoll2, bool useLuck)
+        {
+            //Add Buffs
+            var eTotal = enemy.Skill + enemyRoll1 + enemyRoll2;
+            var pTotal = player.Skill + playerRoll1 + playerRoll2;
+            if (useLuck)
+            {
+                pTotal += CalculateAttackLuck(player);
+                player.Luck -= 1; //should this be random?
+            }
+            if (eTotal > pTotal)
+            {
+                player.Stamina -= Math.Min(enemyRoll1, enemyRoll2);
+                if (player.Stamina <= 0) return BattleResult.EnemyWins;
+            }
+            else
+            {
+                enemy.Stamina -= Math.Min(playerRoll1, playerRoll2);
+                if (enemy.Stamina <= 0) return BattleResult.PlayerWins;
+            }
+            return BattleResult.Unresolved;
+        }
+
+        //using reduces luck by 1
+        public int CalculateAttackLuck(CharacterSheet player)
+        {
+            var chances = (int)Math.Floor(player.Luck / 10f);
+            var score = 0;
+            for (int i = 0; i < chances; i++)
+            {
+                score += Random.Shared.NextDouble() > 0.5d ? 1 : 0;
+            }
+            var lastChance = player.Luck - (chances * 10);
+            if (lastChance > 0)
+            {
+                score += Random.Shared.NextDouble() > (0.5d + ((1 - (lastChance / 9d)) * 0.25d)) ? 1 : 0;
+            }
+            return score;
+        }
+    }
+}

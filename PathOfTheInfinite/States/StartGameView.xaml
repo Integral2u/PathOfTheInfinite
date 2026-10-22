@@ -1,0 +1,52 @@
+﻿<UserControl x:Class="PathOfTheInfinite.States.StartGameView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:PathOfTheInfinite.States"
+             xmlns:controls="clr-namespace:PathOfTheInfinite.Controls">
+    <Grid>
+        <Viewbox Stretch="Uniform">
+            <Grid Width="1408" Height="768" Background="Black">
+                <Image Source="/States/Blank.png" Stretch="Fill" Width="1408" Height="768" />
+                
+                <Grid Margin="180,100,0,0">
+                    
+                    <ContentControl x:Name="LeftPageA"  Width="500" Height="500" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                    <ContentControl x:Name="LeftPageB" Width="500" Height="500" HorizontalAlignment="Left" VerticalAlignment="Top">
+                        <!-- <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="auto"/>
+                        </Grid.RowDefinitions>
+                        <Border Grid.Column="1" BorderBrush="#28211A" BorderThickness="0,0,0,1" Margin="10">
+                            <TextBlock x:Name="CharacterLevel" VerticalAlignment="Center" HorizontalAlignment="Center" Text="Book I" Foreground="#28211A" FontFamily="Georgia" FontSize="38"/>
+                        </Border>
+                        <controls:BurningTextBlock Grid.Row="1" TextWrapping="Wrap" FontFamily="Georgia" FontSize="24" LineHeight="34" >
+                            The salt flat stretches before you, white and endless, the ghost of a sea that vanished long before living memory.
+                            A figure approaches from the haze, cloak snapping in a wind that smells faintly of brine and rust.
+                            Somewhere ahead, smoke rises in a thin grey thread against the sky, the only mark on an otherwise empty horizon.
+                            Somewhere ahead, smoke rises in a thin grey thread against the sky, the only mark on an otherwise empty horizon.
+                            Somewhere ahead, smoke rises in .
+                        </controls:BurningTextBlock>
+                    </Grid>
+                    -->
+                        
+                    </ContentControl>
+                </Grid>
+                <ContentControl x:Name="RightPageA" Margin="720,100,0,0" Width="500" Height="580" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                <ContentControl x:Name="RightPageB" Margin="720,100,0,0" Width="500" Height="580" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+
+                <Grid x:Name="LeftPageNavigation" Margin="180,500,0,0" Height="80" Width="500" Visibility="Collapsed" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <controls:ImageButton x:Name="StoryButton" Height="75" Source="/Assets/Icons/Story.png" OnClick="StoryButton_Click"/>
+                        <controls:ImageButton x:Name="CharacterButton" Height="75" Source="/Assets/Icons/Character.png" OnClick="CharacterButton_Click"/>
+                        <controls:ImageButton x:Name="SettingButton" Height="80" Source="/Assets/Icons/Settings.png" OnClick="SettingButton_Click"/>
+                        <controls:ImageButton x:Name="ExitButton" Height="70" Source="/Assets/Icons/No.png" OnClick="ExitButton_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Viewbox>
+    </Grid>
+</UserControl>

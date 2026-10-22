@@ -1,0 +1,9 @@
+<UserControl x:Class="PathOfTheInfinite.Controls.PageTurnControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- PageTurnControl v7 — back to basics. Plain crossfade, no turn illusion. -->
+    <Grid x:Name="PartRoot" Background="{Binding PageBackground, RelativeSource={RelativeSource AncestorType=UserControl}}">
+        <ContentPresenter x:Name="PartContentHost"
+                          Margin="{Binding ContentPadding, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+    </Grid>
+</UserControl>

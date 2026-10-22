@@ -1,0 +1,14 @@
+﻿
+Mechanics need to be worked out, ideas far from concrete
+Health, Heath is reduced after battles or injury, it will also degrade 1 point every few turn a GameEngine constant
+Luck, using luck is a finite resource it can be used in chance or battle situations +1(to be flessed out) for dice rolls but removes points
+If you run out of stamina or health during a battle you loose or health
+Battles: skill, stamina how they interact
+
+Need to make sure save knows how to continue from text generation or state
+
+Story pages
+Title up top is Book I, II, III, IV, V etc so need a roman numeral converter
+
+Prologue no more than 80 words or 470 characters
+

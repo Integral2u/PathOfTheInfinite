@@ -1,0 +1,25 @@
+﻿<UserControl x:Class="PathOfTheInfinite.Views.Pages.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:PathOfTheInfinite.Views.Pages" xmlns:controls="clr-namespace:PathOfTheInfinite.Controls"
+             mc:Ignorable="d" 
+             Height="580" Width="500" d:Background="AntiqueWhite">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Border Grid.Column="1" BorderBrush="#28211A" BorderThickness="0,0,0,1" Margin="10">
+            <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" Text="Settings" Foreground="#28211A" FontFamily="Georgia" FontSize="38"/>
+        </Border>
+        <StackPanel Grid.Row="1" VerticalAlignment="Center" Orientation="Vertical">
+            <TextBlock Text="Music Volume" Foreground="#28211A" FontFamily="Georgia" FontSize="22"/>
+            <controls:SimpleSlider x:Name="MusicSlider" x:FieldModifier="public" Width="500"/>
+            <TextBlock Text="Effect Volume" Foreground="#28211A" FontFamily="Georgia" FontSize="22"/>
+            <controls:SimpleSlider x:Name="EffectSlider" x:FieldModifier="public" Width="500"/>
+            <controls:SimpleButton x:Name="SaveButton" Text="SAVE GAME" OnClick="SaveButton_OnClick"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

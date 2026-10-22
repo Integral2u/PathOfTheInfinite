@@ -1,0 +1,48 @@
+﻿<UserControl x:Class="PathOfTheInfinite.Views.Pages.SaveGamePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:PathOfTheInfinite.Views.Pages" xmlns:controls="clr-namespace:PathOfTheInfinite.Controls"
+             mc:Ignorable="d" 
+                      Height="580" Width="500" d:Background="AntiqueWhite">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="auto"/>
+        </Grid.RowDefinitions>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="80"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="80"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock VerticalAlignment="Center" Text="Save as" Foreground="#28211A" FontFamily="Georgia" FontSize="22"/>
+            <Border Grid.Column="1" BorderBrush="#28211A" BorderThickness="0,0,0,1" Margin="10">
+                <TextBox x:Name="SaveNameBox" MaxLength="15" Text="Thorgar" TextChanged="SaveNameBox_TextChanged" Background="Transparent" Foreground="#28211A" FontFamily="Georgia" FontSize="22" BorderThickness="0" Padding="2,4"/>
+            </Border>
+        </Grid>
+        <Border Grid.Row="1" BorderBrush="#28211A" BorderThickness="1,0,1,0" Margin="10">
+            <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="SaveGames" HorizontalAlignment="Stretch" Orientation="Vertical">
+                    <d:Grid>
+                        <Border BorderBrush="#28211A" BorderThickness="0,1,0,1" Margin="10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="40"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock FontFamily="Georgia" FontSize="22" Margin="10" >File Name 0</TextBlock>
+                                <Image Grid.Column="1" Source="/Assets/Icons/Lore.png"  Stretch="Uniform"/>
+                            </Grid>
+                        </Border>
+                    </d:Grid>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+        <Border Grid.Row="2" BorderBrush="#28211A" BorderThickness="0,1,0,0" Margin="10">
+            <controls:SimpleButton  x:Name="SaveButton" Text="SAVE" OnClick="SaveButton_OnClick"/>
+        </Border>
+    </Grid>
+</UserControl>

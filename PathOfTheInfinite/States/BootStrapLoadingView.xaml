@@ -1,0 +1,17 @@
+﻿<UserControl x:Class="PathOfTheInfinite.States.BootStrapLoadingView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:PathOfTheInfinite.Controls">
+    <Grid>
+        <Viewbox Stretch="Uniform">
+            <Grid Width="1408" Height="768" Background="Black">
+                <Image Source="/States/Cover.png" Stretch="Fill" Width="1408" Height="768" />
+                <StackPanel Margin="0,450,0,0" Orientation="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <controls:LoadingBar x:Name="LoadingProgress"/>
+                    <!--<TextBlock HorizontalAlignment="Center" Text="LOADING" x:Name="Status" FontFamily="Mistral" FontSize="36" FontWeight="Bold" Foreground="Black"/>-->
+                    <controls:SimpleButton  x:Name="SkipButton" Text="SKIP" OnClick="SkipButton_OnClick"/>
+                </StackPanel>
+            </Grid>
+        </Viewbox>
+    </Grid>
+</UserControl>

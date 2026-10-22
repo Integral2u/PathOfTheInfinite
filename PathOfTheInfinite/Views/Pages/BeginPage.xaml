@@ -1,0 +1,18 @@
+﻿<UserControl x:Class="PathOfTheInfinite.Views.Pages.BeginPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+             xmlns:local="clr-namespace:PathOfTheInfinite.Views.Pages" xmlns:controls="clr-namespace:PathOfTheInfinite.Controls"
+             mc:Ignorable="d" 
+             Height="580" Width="500" d:Background="AntiqueWhite">
+    <Grid>
+        <!--<Image Source="/Assets/Art/Art01.png" Opacity="0.5"/>-->
+        <StackPanel VerticalAlignment="Center">
+            <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" Text="Begin" Foreground="#28211A" FontFamily="Georgia" FontSize="38"/>
+            <Border Grid.Column="1" BorderBrush="#28211A" BorderThickness="0,1,0,1" Margin="20">
+                <controls:ImageButton x:Name="QuestButton" Height="200" Width="200" Source="/Assets/Icons/Quests.png" OnClick="QuestButton_Click"/>
+            </Border>
+        </StackPanel>
+    </Grid>
+</UserControl>
