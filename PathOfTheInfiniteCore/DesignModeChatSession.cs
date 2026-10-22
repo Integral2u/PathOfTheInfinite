@@ -14,6 +14,7 @@ namespace PathOfTheInfiniteCore
         private readonly List<ChatMessage> _history = [];
         private int _turn;
         private int _resolveCount;
+        private int _consequenceCount;
 
         public DesignModeChatSession(AgentTypes agentWriter, StoryEngine storyEngine)
         {
@@ -196,10 +197,10 @@ namespace PathOfTheInfiniteCore
                     arguments = new JsonObject
                     {
                         ["prompt"] = "The path divides. What do you do?",
-                        ["ids"] = new JsonArray("approach", "sneak", "chest", "market", "leave"),
-                        ["labels"] = new JsonArray("Approach the figure", "Sneak past", "Open the chest", "Visit the market", "Abandon the quest"),
-                        ["actionTypes"] = new JsonArray("story", "check", "story", "shop", "end"),
-                        ["details"] = new JsonArray("", "Stealth|9", "", "Market|Rope:10;Magic Key:25;Potion of Grace:20", "abandoned")
+                        ["ids"] = new JsonArray("approach", "sneak", "chest", "market"),
+                        ["labels"] = new JsonArray("Approach the figure", "Sneak past", "Open the chest", "Visit the market"),
+                        ["actionTypes"] = new JsonArray("story", "check", "story", "shop"),
+                        ["details"] = new JsonArray("", "Stealth|9", "", "Market|Rope:10;Magic Key:25;Potion of Grace:20")
                     };
                     return true;
 
@@ -216,7 +217,8 @@ namespace PathOfTheInfiniteCore
                     return true;
 
                 case "CONSEQUENCE":
-                    if (_turn % 3 == 0)
+                    _consequenceCount++;
+                    if (_consequenceCount % 3 == 1)
                     {
                         toolName = "begin_combat";
                         arguments = new JsonObject
@@ -227,7 +229,7 @@ namespace PathOfTheInfiniteCore
                             ["skill"] = 4
                         };
                     }
-                    else if (_turn % 3 == 1)
+                    else if (_consequenceCount % 3 == 2)
                     {
                         toolName = "start_chance";
                         arguments = new JsonObject

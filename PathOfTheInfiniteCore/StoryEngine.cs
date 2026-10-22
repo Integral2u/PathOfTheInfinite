@@ -33,6 +33,7 @@ namespace PathOfTheInfiniteCore
         private ChatSessionSnapshot? _battleNarratorBase;
         private string _lastScene = string.Empty;
         private string _lastResult = string.Empty;
+        private string _turnContext = string.Empty;
 
         private static readonly Func<string, JsonObject, CancellationToken, Task<ToolRequestResult>> ReturnToCaller =
             static (_, _, _) => Task.FromResult(ToolRequestResult.ReturnToCaller());
@@ -83,6 +84,8 @@ namespace PathOfTheInfiniteCore
             Started = true;
             SaveGame.Story ??= new StoryState();
             SaveGame.Prologue ??= string.Empty;
+            if (SaveGame.CharacterSheet.BaseStamina <= 0 && SaveGame.CharacterSheet.Stamina > 0)
+                SaveGame.CharacterSheet.CommitBaseStats();
 
             var cacheLoaderPage = await GameStateView.SetLoadingView();
             GameStateView.OnCancelLoading = () => CancellationToken.Cancel();
@@ -130,6 +133,7 @@ namespace PathOfTheInfiniteCore
         private async Task RunBeatAsync(CancellationToken ct)
         {
             SaveGame.CurrentState = InteractionState.GENERATING;
+            await GameStateView.BeginStoryPageAsync();
             var scene = await InvokeAgentAsync(GetStoryArcWriter(), null, BuildScenePrompt(), appendToStory: true, ct);
             if (!string.IsNullOrWhiteSpace(scene.Text)) _lastScene = scene.Text;
 
@@ -166,7 +170,17 @@ namespace PathOfTheInfiniteCore
 
         private async Task HandleChoiceAsync(ChoiceOption choice, CancellationToken ct)
         {
-            SaveGame.Story.AddBeat($"Player chose: {choice.Label}");
+            _turnContext = _logic.EndTurn(this, choice.Label);
+            SaveGame.Story.AddBeat($"Turn {SaveGame.Turn}: {choice.Label}");
+
+            if (SaveGame.CharacterSheet.Stamina <= 0)
+            {
+                var ending = "Your stamina is spent. The adventure ends here.";
+                SaveGame.Story.AddBeat(ending);
+                await GameStateView.AppendStoryAsync(ending + " ");
+                await FinishAsync(ending, ct);
+                return;
+            }
 
             string result = choice.Action switch
             {
@@ -189,6 +203,7 @@ namespace PathOfTheInfiniteCore
             var relay = await RunConsequenceLoopAsync(choice, result, ct);
             _lastResult = relay;
             SaveGame.Story.AddBeat(relay);
+            SaveGame.Save(SaveGame.AutoSaveFile, out _);
             await RunBeatAsync(ct);
         }
 
@@ -524,6 +539,9 @@ namespace PathOfTheInfiniteCore
                 Result:
                 {result}
 
+                Turn context:
+                {_turnContext}
+
                 Story so far:
                 {string.Join("\n", SaveGame.Story.Summary.TakeLast(8))}
 
@@ -572,10 +590,20 @@ namespace PathOfTheInfiniteCore
             if (call?["tool"]?.GetValue<string>() != toolName) return [];
             if (call["arguments"] is not JsonObject args) return [];
             return ChoiceOptionParser.ParseMany(
-                ReadStringList(args["ids"]),
-                ReadStringList(args["labels"]),
-                ReadStringList(args["actionTypes"]),
-                ReadStringList(args["details"]));
+                    ReadStringList(args["ids"]),
+                    ReadStringList(args["labels"]),
+                    ReadStringList(args["actionTypes"]),
+                    ReadStringList(args["details"]))
+                .Where(option => option.ActionType != ActionType.End && !IsAbandonOption(option))
+                .ToList();
+        }
+
+        private static bool IsAbandonOption(ChoiceOption option)
+        {
+            var label = option.Label;
+            return label.Contains("abandon", StringComparison.OrdinalIgnoreCase)
+                || label.Contains("give up", StringComparison.OrdinalIgnoreCase)
+                || label.Contains("quit the quest", StringComparison.OrdinalIgnoreCase);
         }
 
         private static List<string> ReadStringList(JsonNode? node)

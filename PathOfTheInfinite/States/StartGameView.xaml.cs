@@ -203,6 +203,15 @@ namespace PathOfTheInfinite.States
 
         }
 
+        public async Task BeginStoryPageAsync()
+        {
+            var page = await Application.Current.Dispatcher.InvokeAsync(() => new StoryPage(CurrentGame));
+            CurrentStoryControl = page;
+            var swap = Application.Current.Dispatcher.Invoke(() => SwapLeftContentAsync(page));
+            await swap;
+            await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
+        }
+
         public async Task AppendStoryAsync(string token)
         {
             if (string.IsNullOrEmpty(token)) return;
@@ -231,18 +240,8 @@ namespace PathOfTheInfinite.States
         private async Task<StoryPage> EnsureStoryPageAsync()
         {
             if (CurrentStoryControl is StoryPage existing) return existing;
-
-            var page = await Application.Current.Dispatcher.InvokeAsync(() =>
-            {
-                var storyPage = new StoryPage(CurrentGame);
-                CurrentStoryControl = storyPage;
-                return storyPage;
-            });
-
-            var swap = Application.Current.Dispatcher.Invoke(() => SwapLeftContentAsync(page));
-            await swap;
-            await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
-            return page;
+            await BeginStoryPageAsync();
+            return (StoryPage)CurrentStoryControl!;
         }
 
         private async Task ShowPlaceholderAsync(string text)

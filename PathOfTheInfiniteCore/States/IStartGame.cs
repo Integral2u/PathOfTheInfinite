@@ -17,6 +17,7 @@ namespace PathOfTheInfiniteCore.States
         Task<IProgress> SetLoadingView();
         void SetStartView();
         void ShowSaveGame();
+        Task BeginStoryPageAsync();
         Task AppendStoryAsync(string token);
         Task ShowChoicesAsync(ChoiceState state);
         Task ShowBattleAsync(BattleState state);

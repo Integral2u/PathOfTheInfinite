@@ -21,6 +21,14 @@ public sealed class CharacterSheet
     public int Luck { get => GetStat(nameof(Luck)); set => SetStat(nameof(Luck), Math.Clamp(value, 0, EditMode ? BaseLuck = value : BaseLuck)); }
     public int Gold { get => GetStat(nameof(Gold)); set => SetStat(nameof(Gold), value); }
 
+    public void CommitBaseStats()
+    {
+        BaseHealth = Health;
+        BaseSkill = Skill;
+        BaseStamina = Stamina;
+        BaseLuck = Luck;
+    }
+
     public void ResetBaseStata()
     {
         var mode = EditMode;

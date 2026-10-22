@@ -51,6 +51,7 @@ namespace PathOfTheInfinite.States
         private void InitializeStageTwo(CharacterSheet sheet)
         {
             sheet.EditMode = false;
+            sheet.CommitBaseStats();
             var detail = new CharacterDetailBuilder(sheet);
             detail.OnCancel = () => InitializeStageOne(sheet);
             detail.OnStart = (v) => OnStart?.Invoke(v); 
