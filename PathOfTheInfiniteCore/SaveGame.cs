@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace PathOfTheInfiniteCore
 {
@@ -20,12 +21,15 @@ namespace PathOfTheInfiniteCore
         public string? SaveFile { get; set; }
         public string SaveName => Path.GetFileNameWithoutExtension(string.IsNullOrWhiteSpace(SaveFile) ? AutoSaveFile : SaveFile);
         public required CharacterSheet CharacterSheet { get; set; }
-        public string Prologue { get; set; }
-        public ChatSessionSnapshot StoryArcWriterSnapshot { get; set; }
-        public ChatSessionSnapshot DungeonMasterSnapshot { get; set; }
-        public ChatSessionSnapshot CheckNarratorSnapshot { get; set; }
-        public ChatSessionSnapshot BattleNarratorSnapshot { get; set; }
-        public ChatSessionSnapshot CompactorSnapshot { get; set; }
+        public StoryState Story { get; set; } = new();
+        public string Prologue { get; set; } = string.Empty;
+        public ChatSessionSnapshot? StoryArcWriterSnapshot { get; set; }
+        public ChatSessionSnapshot? DungeonMasterSnapshot { get; set; }
+        public ChatSessionSnapshot? CheckNarratorSnapshot { get; set; }
+        public ChatSessionSnapshot? BattleNarratorSnapshot { get; set; }
+        [JsonIgnore]
+        public ChatSessionSnapshot? CompactorSnapshot { get; set; }
+        public int Seed { get; set; }
         public int Turn { get; set; } = 0;
 
         public bool Save(out string? error) => Save(string.IsNullOrWhiteSpace(SaveFile) ? AutoSaveFile : SaveFile, out error);

@@ -10,8 +10,20 @@ namespace PathOfTheInfiniteCore.Interaction
         EnemyWins,
         Ended
     }
+
+    public sealed record CheckResult(int Roll, int StatValue, int Difficulty, bool Success, int Margin);
+
     public class GameLogic
     {
+        private readonly Random _rng;
+
+        public GameLogic() : this(0) { }
+
+        public GameLogic(int seed)
+        {
+            _rng = new Random(seed);
+        }
+
         public const int InitialPlayerPoints = 30 * 4;
         public const int ExtraPlayerPointsPerBook = 4; //+roll
         public const int ReduceHealthEveryNthTurn = 3;
@@ -22,7 +34,7 @@ namespace PathOfTheInfiniteCore.Interaction
         {
             int turn = Math.Min(saveGame.Turn, TargetTurns);
             int points = Math.Max(((InitialPlayerPoints) + (saveGame.CharacterSheet.Level)) * (turn / TargetTurns), 20);
-            var split = Random.Shared.NextDouble() * 0.6;
+            var split = _rng.NextDouble() * 0.6;
             var skill = (int)Math.Floor(((0.2 + split) * points) + 0.5);
             var stamina = (int)Math.Floor(((0.2 + (0.6 - split)) * points) + 0.5);
             return new EnemySheet()
@@ -34,6 +46,22 @@ namespace PathOfTheInfiniteCore.Interaction
                 StartStamina = stamina,
                 Stamina = stamina
             };
+        }
+
+        public CheckResult ResolveCheck(CharacterSheet player, string stat, int difficulty)
+        {
+            var roll = _rng.Next(1, 7) + _rng.Next(1, 7);
+            var statValue = stat.ToLowerInvariant() switch
+            {
+                "health" => player.Health,
+                "skill" => player.Skill,
+                "stamina" => player.Stamina,
+                "luck" => player.Luck,
+                _ => player.GetStat(stat)
+            };
+            var total = roll + statValue;
+            var margin = total - difficulty;
+            return new CheckResult(roll, statValue, difficulty, margin >= 0, margin);
         }
 
         //Called before prompt back to Dungeon master as may result in out of health and death.
@@ -87,12 +115,12 @@ namespace PathOfTheInfiniteCore.Interaction
             var score = 0;
             for (int i = 0; i < chances; i++)
             {
-                score += Random.Shared.NextDouble() > 0.5d ? 1 : 0;
+                score += _rng.NextDouble() > 0.5d ? 1 : 0;
             }
             var lastChance = player.Luck - (chances * 10);
             if (lastChance > 0)
             {
-                score += Random.Shared.NextDouble() > (0.5d + ((1 - (lastChance / 9d)) * 0.25d)) ? 1 : 0;
+                score += _rng.NextDouble() > (0.5d + ((1 - (lastChance / 9d)) * 0.25d)) ? 1 : 0;
             }
             return score;
         }

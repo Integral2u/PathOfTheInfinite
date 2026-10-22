@@ -1,4 +1,5 @@
-﻿using System;
+﻿using SharpMind.Core;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -39,5 +40,12 @@ namespace PathOfTheInfiniteCore.Agents
         public StoryEngine Engine { get; }
         public bool Debug { get; }
         public Action<string>? OnEvent { get; }
+
+        [ToolDesc("Grant a story reward when the player needs a new ability or item to progress.")]
+        public string grant_reward(
+            [ToolDesc("Optional abilities to grant.")] List<string>? abilities = null,
+            [ToolDesc("Optional items to grant.")] List<string>? items = null,
+            [ToolDesc("Optional gold change.")] int gold = 0)
+            => "ok";
     }
 }
