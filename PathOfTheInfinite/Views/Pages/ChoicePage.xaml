@@ -8,7 +8,7 @@
              Height="580" Width="500" d:Background="AntiqueWhite">
     <Grid>
         <StackPanel VerticalAlignment="Center">
-            <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" Text="Choose your Path" Foreground="#28211A" FontFamily="Georgia" FontSize="38"/>
+            <TextBlock x:Name="PromptText" VerticalAlignment="Center" HorizontalAlignment="Center" Text="Choose your Path" Foreground="#28211A" FontFamily="Georgia" FontSize="38" TextWrapping="Wrap" TextAlignment="Center"/>
             <Border Grid.Row="1" BorderBrush="#28211A" BorderThickness="1,0,1,0" Margin="10">
                 <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Auto">
                     <StackPanel x:Name="Choices" HorizontalAlignment="Stretch" Orientation="Vertical">

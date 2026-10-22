@@ -48,6 +48,8 @@ namespace PathOfTheInfiniteCore.Interaction
             };
         }
 
+        public int Roll(int sides = 6) => _rng.Next(1, sides + 1);
+
         public CheckResult ResolveCheck(CharacterSheet player, string stat, int difficulty)
         {
             var roll = _rng.Next(1, 7) + _rng.Next(1, 7);

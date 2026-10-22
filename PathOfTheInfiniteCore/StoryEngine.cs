@@ -1,10 +1,14 @@
 ﻿using PathOfTheInfiniteCore.Agents;
 using PathOfTheInfiniteCore.Interaction;
 using PathOfTheInfiniteCore.States;
+using PathOfTheInfiniteCore.World;
 using SharpMind.Inference;
 using SharpMind.Inference.Chat;
 using SharpMind.Model;
 using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.Json.Nodes;
+using System.Threading.Channels;
 
 namespace PathOfTheInfiniteCore
 {
@@ -14,65 +18,55 @@ namespace PathOfTheInfiniteCore
         public GameEngine GameEngine;
         public IStartGame GameStateView;
         public SaveGame SaveGame;
-        private CancellationTokenSource CancellationToken;
+        private readonly CancellationTokenSource CancellationToken;
         private bool Started = false;
+        private readonly GameLogic _logic;
+        private readonly Channel<StoryInput> _input = Channel.CreateUnbounded<StoryInput>();
 
-        private IChatSession StoryArcWriter { get; set; }
-        private IChatSession DungeonMaster { get; set; }
-        private IChatSession CheckNarrator { get; set; }
-        private IChatSession BattleNarrator { get; set; }
-        private IChatSession Compactor { get; set; }
+        private IChatSession? StoryArcWriter;
+        private IChatSession? DungeonMaster;
+        private IChatSession? CheckNarrator;
+        private IChatSession? BattleNarrator;
+        private IChatSession? Compactor;
+        private ChatSessionSnapshot? _dungeonMasterBase;
+        private ChatSessionSnapshot? _checkNarratorBase;
+        private ChatSessionSnapshot? _battleNarratorBase;
+        private string _lastScene = string.Empty;
+        private string _lastResult = string.Empty;
+
+        private static readonly Func<string, JsonObject, CancellationToken, Task<ToolRequestResult>> ReturnToCaller =
+            static (_, _, _) => Task.FromResult(ToolRequestResult.ReturnToCaller());
+
+        private sealed record StoryInput(ChoiceOption? Choice, string? Prompt);
+        private sealed record AgentTurn(string Text, JsonObject? ToolCall);
+
         private StoryArcWriterTools storyArcWriterTools;
         public StoryArcWriterTools StoryArcWriterTools => storyArcWriterTools ??= new StoryArcWriterTools(this, GameEngine.DesignMode, OnStoryArcWriterEvent);
         private DungeonMasterTools dungeonMasterTools;
         public DungeonMasterTools DungeonMasterTools => dungeonMasterTools ??= new DungeonMasterTools(this, GameEngine.DesignMode, OnStoryArcWriterEvent);
-
         private BattleNarratorTools battleNarratorTools;
         public BattleNarratorTools BattleNarratorTools => battleNarratorTools ??= new BattleNarratorTools(this, GameEngine.DesignMode, OnBattleNarratorEvent);
-
         private CheckNarratorTools checkNarratorTools;
         public CheckNarratorTools CheckNarratorTools => checkNarratorTools ??= new CheckNarratorTools(this, GameEngine.DesignMode, OnCheckNarratorEvent);
-        public IChatSession GetStoryArcWriter()
+
+        public IChatSession GetStoryArcWriter() => EnsureSession(ref StoryArcWriter, AgentTypes.StoryArcWriter);
+        public IChatSession GetDungeonMaster(bool fromLoad) => EnsureSession(ref DungeonMaster, AgentTypes.DungeonMaster);
+        public IChatSession GetCheckNarrator() => EnsureSession(ref CheckNarrator, AgentTypes.CheckNarrator);
+        public IChatSession GetBattleNarrator(bool fromLoad) => EnsureSession(ref BattleNarrator, AgentTypes.BattleNarrator);
+        public IChatSession GetCompactor() => EnsureSession(ref Compactor, AgentTypes.Compactor);
+
+        private IChatSession EnsureSession(ref IChatSession? session, AgentTypes type)
         {
-            if (GameEngine.DesignMode) return new DesignModeChatSession(AgentTypes.StoryArcWriter, this);
-            
-            //AI HELP PLEASE!
-            //should at any point on loading be awiting action
-            //Snapshot in save game, not for realod has compaction stratergy
-            //ChatSession<StandardGeneratorBuilder<KVCacherBuilder>, KVCacherBuilder>
-            throw new NotImplementedException();
+            if (session is null)
+            {
+                if (!GameEngine.DesignMode)
+                    throw new InvalidOperationException($"{type} session has not been initialized.");
+                session = new DesignModeChatSession(type, this);
+            }
+            session.ProcessToolRequest = ReturnToCaller;
+            return session;
         }
-        public IChatSession GetDungeonMaster(bool fromLoad)
-        {
-            if (GameEngine.DesignMode) return new DesignModeChatSession(AgentTypes.DungeonMaster, this);
-            //AI HELP PLEASE!
-            //potential exception from load would need to be current cache
-            //Snapshot in save game needs snapshot and reload per use keeping cache small
-            //only current abilities/inventory and scene relevent to provide choices battle etc
-            throw new NotImplementedException();
-        }
-        public IChatSession GetCheckNarrator()
-        {
-            if (GameEngine.DesignMode) return new DesignModeChatSession(AgentTypes.CheckNarrator, this);
-            //AI HELP PLEASE!
-            //Snapshot in save game needs snapshot and reload per use keeping cache small add new abilities/inventory
-            throw new NotImplementedException();
-        }
-        public IChatSession GetBattleNarrator(bool fromLoad)
-        {
-            if (GameEngine.DesignMode) return new DesignModeChatSession(AgentTypes.BattleNarrator, this);
-            //AI HELP PLEASE!
-            //potential exception from load would need to be current cache
-            //Snapshot in save game needs snapshot and reload per use keeping cache small only current battle relevent
-            throw new NotImplementedException();
-        }
-        public IChatSession GetCompactor()
-        {
-            if (GameEngine.DesignMode) return new DesignModeChatSession(AgentTypes.Compactor, this);
-            //AI HELP PLEASE!
-            //Sanpshot not in save game needs initial build and local snapshot, reload each call
-            throw new NotImplementedException();
-        }
+
         public StoryEngine(IMainWindow mainWindow, GameEngine gameEngine, IStartGame state, SaveGame currentGame, CancellationTokenSource cancellation)
         {
             Interface = mainWindow;
@@ -80,76 +74,565 @@ namespace PathOfTheInfiniteCore
             GameStateView = state;
             CancellationToken = cancellation;
             SaveGame = currentGame;
+            _logic = new GameLogic(currentGame.Seed);
         }
 
         public async Task Start()
         {
-
             if (Started) return;
             Started = true;
+            SaveGame.Story ??= new StoryState();
+            SaveGame.Prologue ??= string.Empty;
+
             var cacheLoaderPage = await GameStateView.SetLoadingView();
-            GameStateView.OnCancelLoading = () => { CancellationToken.Cancel(); };
-            IProgress<float> CacheProgress = new Progress<float>((p) => { cacheLoaderPage.SetProgress(p); });
-            if (!BuildCaches(false, CancellationToken, CacheProgress, out string[] errors))
+            GameStateView.OnCancelLoading = () => CancellationToken.Cancel();
+            IProgress<float> cacheProgress = new Progress<float>(cacheLoaderPage.SetProgress);
+            if (!BuildCaches(false, CancellationToken, cacheProgress, out var errors))
             {
                 await Interface.ShowDialog("Error", string.Join(Environment.NewLine, errors), DialogOptions.OK);
                 CancellationToken.Cancel();
+                return;
             }
-            GameStateView.ContinueWithPrompt = ContinueWithPrompt;
+
+            GameStateView.OnBegin = () => _input.Writer.TryWrite(new StoryInput(null, null));
+            GameStateView.OnChoiceSelected = choice => _input.Writer.TryWrite(new StoryInput(choice, null));
+            GameStateView.ContinueWithPrompt = prompt => _input.Writer.TryWrite(new StoryInput(null, prompt));
             GameStateView.SetStartView();
-            if (IsCancelRequested()) return;
-            //Temporary Just Hang
-            while (!IsCancelRequested())
+
+            try
             {
-                Thread.Sleep(100);
+                await RunGameLoopAsync(CancellationToken.Token);
             }
-            bool IsCancelRequested() => CancellationToken.IsCancellationRequested;
+            catch (OperationCanceledException) { }
         }
 
-        private void ContinueWithPrompt(string? prompt)
+        private async Task RunGameLoopAsync(CancellationToken ct)
         {
-            if (SaveGame.CurrentState == InteractionState.GENERATING){
-                //Should only happen mid turn, roll back to last user prompt and continue.
+            while (!ct.IsCancellationRequested)
+            {
+                var input = await _input.Reader.ReadAsync(ct);
+                if (input.Choice is not null)
+                {
+                    await HandleChoiceAsync(input.Choice, ct);
+                    continue;
+                }
+                if (input.Prompt is not null)
+                {
+                    _lastResult = input.Prompt;
+                    await RunBeatAsync(ct);
+                    continue;
+                }
+                if (SaveGame.CurrentState == InteractionState.PROLOGUE)
+                    await RunBeatAsync(ct);
+            }
+        }
+
+        private async Task RunBeatAsync(CancellationToken ct)
+        {
+            SaveGame.CurrentState = InteractionState.GENERATING;
+            var scene = await InvokeAgentAsync(GetStoryArcWriter(), null, BuildScenePrompt(), appendToStory: true, ct);
+            if (!string.IsNullOrWhiteSpace(scene.Text)) _lastScene = scene.Text;
+
+            var suggestions = await GetSuggestionsAsync(_lastScene, ct);
+            var choices = await GetChoicesAsync(_lastScene, suggestions, ct);
+            SaveGame.CurrentState = InteractionState.CHOICE;
+            SaveGame.ChoiceState = choices;
+            await GameStateView.ShowChoicesAsync(choices);
+            SaveGame.Save(SaveGame.AutoSaveFile, out _);
+        }
+
+        private async Task<List<ChoiceOption>> GetSuggestionsAsync(string scene, CancellationToken ct)
+        {
+            var session = GetCheckNarrator();
+            var baseSnapshot = _checkNarratorBase ??= CreateBase(session);
+            var turn = await InvokeAgentAsync(session, baseSnapshot, BuildSuggestPrompt(scene), appendToStory: false, ct);
+            return ReadChoiceOptions(turn.ToolCall, "suggest_options");
+        }
+
+        private async Task<ChoiceState> GetChoicesAsync(string scene, List<ChoiceOption> suggestions, CancellationToken ct)
+        {
+            var session = GetDungeonMaster(false);
+            var baseSnapshot = _dungeonMasterBase ??= CreateBase(session);
+            var turn = await InvokeAgentAsync(session, baseSnapshot, BuildChoosePrompt(scene, suggestions), appendToStory: true, ct);
+            var options = ReadChoiceOptions(turn.ToolCall, "present_choices");
+            if (options.Count == 0)
+                options = [new ChoiceOption("continue", "Continue", new StoryAction())];
+
+            var prompt = turn.ToolCall?["arguments"] is JsonObject args
+                ? ReadString(args, "prompt") ?? "What do you do?"
+                : "What do you do?";
+            return new ChoiceState { Prompt = prompt, Options = options };
+        }
+
+        private async Task HandleChoiceAsync(ChoiceOption choice, CancellationToken ct)
+        {
+            SaveGame.Story.AddBeat($"Player chose: {choice.Label}");
+
+            string result = choice.Action switch
+            {
+                BattleAction battle => await RunBattleAsync(battle, ct),
+                ShopAction shop => await RunShopAsync(shop, ct),
+                ChanceAction chance => await RunChanceAsync(chance, ct),
+                EndAction end => await RunEndAsync(end, ct),
+                _ => await ResolveActionAsync(choice, ct)
+            };
+
+            _lastResult = result;
+            SaveGame.Story.AddBeat(result);
+
+            if (choice.ActionType == ActionType.End)
+            {
+                await FinishAsync(result, ct);
                 return;
             }
-            if (string.IsNullOrEmpty(prompt) && SaveGame.CurrentState == InteractionState.PROLOGUE)
-            {
-                //Should only happen on prolog
-                var next = AgentBuilders.GetPrologueFirstPrompt(this);
-                //pass next to story arc writer
-                //GetStoryArcWriter().GetResponseStreamAsync()
-                //GameStateView.
 
-                return;
-            }
-            else
-            {
-                //something has gone wrong.
-                throw new Exception();
-            }
-            if(SaveGame.CurrentState == InteractionState.BATTLE)
-            {
-                //Set state with last story and battle
-                           }
-            else if(SaveGame.CurrentState == InteractionState.SHOP)
-            {
-                //Set state with last story and shop
-            }
-            else if (SaveGame.CurrentState == InteractionState.CHOICE)
-            {
-                //Set state with last story and choice
-            }
-            else if (SaveGame.CurrentState == InteractionState.CHANCE)
-            {
-                //Set state with last story and chance
-            }
-            else
-            {
-                //How did we get here
-                throw new Exception();
-            }
-            
+            var relay = await RunConsequenceLoopAsync(choice, result, ct);
+            _lastResult = relay;
+            SaveGame.Story.AddBeat(relay);
+            await RunBeatAsync(ct);
+        }
 
+        private async Task<string> ResolveActionAsync(ChoiceOption choice, CancellationToken ct)
+        {
+            SaveGame.CurrentState = InteractionState.GENERATING;
+            var session = GetCheckNarrator();
+            var baseSnapshot = _checkNarratorBase ??= CreateBase(session);
+            var turn = await InvokeAgentAsync(session, baseSnapshot, BuildResolvePrompt(choice), appendToStory: true, ct);
+
+            if (turn.ToolCall?["tool"]?.GetValue<string>() == "request_check"
+                && turn.ToolCall["arguments"] is JsonObject args)
+            {
+                var stat = ReadString(args, "stat") ?? (choice.Action as CheckAction)?.Stat ?? "Skill";
+                var difficulty = ReadInt(args, "difficulty") ?? (choice.Action as CheckAction)?.Difficulty ?? 9;
+                var check = _logic.ResolveCheck(SaveGame.CharacterSheet, stat, difficulty);
+                var summary = $"roll {check.Roll} + {check.StatValue} vs {difficulty} -> {(check.Success ? "success" : "failure")} (margin {check.Margin})";
+                var narratePrompt = Phase("NARRATE", $"""
+                    The action "{choice.Label}" was tested: {summary}.
+                    Narrate the outcome in 1-2 sentences.
+                    """);
+                var narration = await InvokeAgentAsync(session, baseSnapshot, narratePrompt, appendToStory: true, ct);
+                return string.IsNullOrWhiteSpace(narration.Text) ? summary : narration.Text;
+            }
+
+            return string.IsNullOrWhiteSpace(turn.Text) ? "The action resolves." : turn.Text;
+        }
+
+        private async Task<string> RunBattleAsync(BattleAction action, CancellationToken ct)
+        {
+            SaveGame.CurrentState = InteractionState.BATTLE;
+            var generated = _logic.GenerateStats(SaveGame, action.Enemy.Name, action.Enemy.Image);
+            var enemy = new EnemySheet
+            {
+                Name = action.Enemy.Name,
+                Type = action.Enemy.Type,
+                Image = action.Enemy.Image,
+                Skill = action.Enemy.Skill ?? generated.Skill,
+                Stamina = action.Enemy.Stamina ?? generated.Stamina
+            };
+            enemy.StartSkill = enemy.Skill;
+            enemy.StartStamina = enemy.Stamina;
+
+            var state = new BattleState { Enemy = enemy };
+            SaveGame.BattleState = state;
+            await GameStateView.ShowBattleAsync(state);
+
+            while (state.Result == BattleResult.Unresolved && state.Round < 20)
+            {
+                ct.ThrowIfCancellationRequested();
+                state.Round++;
+                state.Result = _logic.ProcessBattleTurn(
+                    SaveGame.CharacterSheet,
+                    _logic.Roll(), _logic.Roll(),
+                    enemy,
+                    _logic.Roll(), _logic.Roll(),
+                    useLuck: false);
+
+                var prompt = Phase("BATTLE", $"""
+                    Player: {SaveGame.CharacterSheet.Name}
+                    Enemy: {enemy.Name} ({enemy.Type})
+                    Round: {state.Round}
+                    Result: {DescribeBattle(state.Result, enemy)}
+                    Narrate the exchange in 1-2 sentences.
+                    """);
+                var turn = await InvokeAgentAsync(GetBattleNarrator(false), _battleNarratorBase ??= CreateBase(GetBattleNarrator(false)), prompt, appendToStory: true, ct);
+                if (!string.IsNullOrWhiteSpace(turn.Text)) state.Commentary.Add(turn.Text);
+            }
+
+            SaveGame.BattleState = state;
+            return state.Result switch
+            {
+                BattleResult.PlayerWins => $"You defeated {enemy.Name}.",
+                BattleResult.EnemyWins => $"You were slain by {enemy.Name}.",
+                _ => $"The fight with {enemy.Name} ends unresolved."
+            };
+        }
+
+        private async Task<string> RunChanceAsync(ChanceAction action, CancellationToken ct)
+        {
+            SaveGame.CurrentState = InteractionState.CHANCE;
+            var game = action.Game;
+            var state = new ChanceState { Game = game };
+            SaveGame.ChanceState = state;
+            await GameStateView.ShowChanceAsync(state);
+
+            var wins = 0;
+            var score = 0;
+            var rolls = 0;
+            while (rolls < game.MaxRolls && wins < game.Target)
+            {
+                ct.ThrowIfCancellationRequested();
+                rolls++;
+                var d1 = _logic.Roll(game.DiceSides);
+                var d2 = _logic.Roll(game.DiceSides);
+                var playerTotal = d1 + d2 + GetStatValue(SaveGame.CharacterSheet, game.PlayerStat);
+                int? opponentTotal = null;
+                int[]? opponentDice = null;
+
+                if (!string.IsNullOrWhiteSpace(game.OpponentName))
+                {
+                    var e1 = _logic.Roll(game.DiceSides);
+                    var e2 = _logic.Roll(game.DiceSides);
+                    opponentDice = [e1, e2];
+                    opponentTotal = e1 + e2 + game.OpponentBonus;
+                    if (playerTotal > opponentTotal) wins++;
+                }
+                else
+                {
+                    score += playerTotal;
+                }
+
+                state.Rolls.Add(new ChanceRoll(
+                    [d1, d2],
+                    opponentDice,
+                    playerTotal,
+                    opponentTotal,
+                    opponentTotal is null ? $"score {score}" : playerTotal > opponentTotal ? "win" : "lose"));
+
+                if (game.Type == ChanceGameType.ReachTarget && score >= game.Target) break;
+            }
+
+            state.Success = game.Type == ChanceGameType.ReachTarget ? score >= game.Target : wins >= game.Target;
+            SaveGame.ChanceState = state;
+
+            var result = state.Success == true
+                ? $"You win the {game.Type} contest."
+                : $"You lose the {game.Type} contest.";
+            await GameStateView.AppendStoryAsync(result + " ");
+            return result;
+        }
+
+        private async Task<string> RunShopAsync(ShopAction action, CancellationToken ct)
+        {
+            SaveGame.CurrentState = InteractionState.SHOP;
+            var catalogue = CharacterHelper.InventoryOptions();
+            var stock = new List<InventoryItem>();
+            foreach (var item in action.Shop.Items)
+            {
+                var baseItem = catalogue.FirstOrDefault(i => i.Name.Equals(item.Name, StringComparison.InvariantCultureIgnoreCase));
+                stock.Add(baseItem is null
+                    ? new InventoryItem(item.Name, item.Cost, false, null)
+                    : new InventoryItem(item.Name, baseItem.Cost, baseItem.Discard, baseItem.Buffs));
+            }
+
+            var state = new ShopState { Name = action.Shop.Name, Stock = stock };
+            SaveGame.ShopState = state;
+            await GameStateView.ShowShopAsync(state);
+            var result = $"You leave {state.Name}.";
+            await GameStateView.AppendStoryAsync(result + " ");
+            return result;
+        }
+
+        private async Task<string> RunEndAsync(EndAction action, CancellationToken ct)
+        {
+            SaveGame.CurrentState = InteractionState.GENERATING;
+            var result = $"The adventure ends: {action.Outcome}.";
+            await GameStateView.AppendStoryAsync(result + " ");
+            return result;
+        }
+
+        private Task FinishAsync(string result, CancellationToken ct)
+        {
+            SaveGame.CurrentState = InteractionState.GENERATING;
+            SaveGame.Save(SaveGame.AutoSaveFile, out _);
+            return Task.CompletedTask;
+        }
+
+        private async Task<string> RunConsequenceLoopAsync(ChoiceOption choice, string result, CancellationToken ct)
+        {
+            SaveGame.CurrentState = InteractionState.GENERATING;
+            var session = GetDungeonMaster(false);
+            var baseSnapshot = _dungeonMasterBase ??= CreateBase(session);
+
+            for (var i = 0; i < 4; i++)
+            {
+                var turn = await InvokeAgentAsync(session, baseSnapshot, BuildConsequencePrompt(choice, result), appendToStory: true, ct);
+                var tool = turn.ToolCall?["tool"]?.GetValue<string>();
+                var args = turn.ToolCall?["arguments"] as JsonObject;
+
+                switch (tool)
+                {
+                    case "begin_combat" when args is not null:
+                        result = await RunBattleFromArgsAsync(args, ct);
+                        continue;
+                    case "start_chance" when args is not null:
+                        result = await RunChanceFromArgsAsync(args, ct);
+                        continue;
+                    case "end_adventure" when args is not null:
+                        return ReadString(args, "summary") ?? "The adventure ends.";
+                    case "relay_summary" when args is not null:
+                        ApplyRewards(args);
+                        return ReadString(args, "summary") ?? result;
+                    default:
+                        return result;
+                }
+            }
+
+            return result;
+        }
+
+        private async Task<string> RunBattleFromArgsAsync(JsonObject args, CancellationToken ct)
+        {
+            var enemy = new EnemySpec(
+                ReadString(args, "name") ?? "Unknown Foe",
+                ReadString(args, "type") ?? "humanoid",
+                ReadInt(args, "stamina"),
+                ReadInt(args, "skill"));
+            return await RunBattleAsync(new BattleAction(enemy), ct);
+        }
+
+        private async Task<string> RunChanceFromArgsAsync(JsonObject args, CancellationToken ct)
+        {
+            var type = Enum.TryParse<ChanceGameType>(ReadString(args, "gameType"), true, out var gameType)
+                ? gameType
+                : ChanceGameType.OutRollChallenger;
+            var game = new ChanceGame(
+                type,
+                ReadInt(args, "target") ?? 3,
+                ReadInt(args, "maxRolls") ?? 5,
+                PlayerStat: ReadString(args, "stat") ?? "Luck",
+                OpponentName: ReadString(args, "opponentName"),
+                OpponentBonus: ReadInt(args, "opponentBonus") ?? 0);
+            return await RunChanceAsync(new ChanceAction(game), ct);
+        }
+
+        private void ApplyRewards(JsonObject args)
+        {
+            if (args["grantedAbilities"] is JsonArray abilities)
+            {
+                foreach (var ability in abilities)
+                {
+                    var name = ability?.GetValue<string>();
+                    if (!string.IsNullOrWhiteSpace(name)) SaveGame.CharacterSheet.AddAbility(name);
+                }
+            }
+
+            if (args["grantedItems"] is JsonArray items)
+            {
+                foreach (var item in items)
+                {
+                    var name = item?.GetValue<string>();
+                    if (!string.IsNullOrWhiteSpace(name) && !SaveGame.CharacterSheet.HasItem(name))
+                        SaveGame.CharacterSheet.Inventory.Add(new InventoryItem(name, 0, false, null));
+                }
+            }
+
+            if (args["gold"] is JsonValue gold && gold.TryGetValue<int>(out var amount))
+                SaveGame.CharacterSheet.Gold += amount;
+        }
+
+        private string BuildScenePrompt()
+        {
+            var summary = SaveGame.Story.Summary.Count == 0
+                ? "The adventure is about to begin."
+                : string.Join("\n", SaveGame.Story.Summary.TakeLast(12));
+
+            return Phase("SCENE", $"""
+                Prologue:
+                {SaveGame.Prologue}
+
+                Story so far:
+                {summary}
+
+                Last result:
+                {(string.IsNullOrWhiteSpace(_lastResult) ? "none" : _lastResult)}
+
+                Write the next scene in 2-4 short paragraphs and end at a decision point.
+                """);
+        }
+
+        private string BuildSuggestPrompt(string scene)
+        {
+            var sheet = SaveGame.CharacterSheet;
+            var summary = string.Join("\n", SaveGame.Story.Summary.TakeLast(8));
+            return Phase("SUGGEST", $"""
+                Scene:
+                {scene}
+
+                Character: {sheet.Name} the {CharacterHelper.ArchetypeName(sheet.Class)}
+                Abilities: {string.Join(", ", sheet.Abilities)}
+                Situational items: {SituationalItems()}
+                Story so far:
+                {summary}
+
+                Suggest 0-3 actions that use the scene and the character's situational items or abilities. Call suggest_options.
+                """);
+        }
+
+        private string BuildChoosePrompt(string scene, List<ChoiceOption> suggestions)
+        {
+            var suggested = suggestions.Count == 0
+                ? "none"
+                : string.Join("\n", suggestions.Select(s => $"- {s.Id}: {s.Label} ({s.ActionType}; {DescribeAction(s.Action)})"));
+
+            return Phase("CHOOSE", $"""
+                Scene:
+                {scene}
+
+                Check Narrator suggestions:
+                {suggested}
+
+                Present the player's choices with present_choices. You may include, exclude, or add options.
+                Action types: story, check, chance, battle, shop, end.
+                """);
+        }
+
+        private string BuildResolvePrompt(ChoiceOption choice)
+        {
+            var sheet = SaveGame.CharacterSheet;
+            return Phase("RESOLVE", $"""
+                Scene:
+                {_lastScene}
+
+                Player action: {choice.Label}
+                Action type: {choice.ActionType}
+                Detail: {DescribeAction(choice.Action)}
+                Abilities: {string.Join(", ", sheet.Abilities)}
+                Situational items: {SituationalItems()}
+
+                If the outcome is certain, narrate it in 1-2 sentences.
+                If success is uncertain, call request_check with a stat and difficulty.
+                """);
+        }
+
+        private string BuildConsequencePrompt(ChoiceOption choice, string result)
+        {
+            return Phase("CONSEQUENCE", $"""
+                Scene:
+                {_lastScene}
+
+                Player chose: {choice.Label}
+                Result:
+                {result}
+
+                Story so far:
+                {string.Join("\n", SaveGame.Story.Summary.TakeLast(8))}
+
+                Decide the consequence. If a fight begins, call begin_combat.
+                If a dice contest begins, call start_chance.
+                If the story continues, call relay_summary with a one-sentence summary.
+                If the story ends, call end_adventure.
+                """);
+        }
+
+        private string SituationalItems() => string.Join(", ",
+            SaveGame.CharacterSheet.Inventory
+                .Where(i => !i.Discard && i.Buffs is null)
+                .Select(i => i.Name));
+
+        private static string DescribeAction(ChoiceAction action) => action switch
+        {
+            CheckAction check => $"{check.Stat}|{check.Difficulty}",
+            BattleAction battle => $"{battle.Enemy.Name}|{battle.Enemy.Type}|{battle.Enemy.Stamina}|{battle.Enemy.Skill}",
+            ShopAction shop => $"{shop.Shop.Name}|{string.Join(";", shop.Shop.Items.Select(i => $"{i.Name}:{i.Cost}"))}",
+            ChanceAction chance => $"{chance.Game.Type}|{chance.Game.Target}|{chance.Game.MaxRolls}|{chance.Game.PlayerStat}",
+            EndAction end => end.Outcome,
+            _ => string.Empty
+        };
+
+        private static string DescribeBattle(BattleResult result, EnemySheet enemy) => result switch
+        {
+            BattleResult.PlayerWins => $"{enemy.Name} is defeated.",
+            BattleResult.EnemyWins => "The player is overcome.",
+            _ => "The exchange continues."
+        };
+
+        private static int GetStatValue(CharacterSheet sheet, string stat) => stat.ToLowerInvariant() switch
+        {
+            "health" => sheet.Health,
+            "skill" => sheet.Skill,
+            "stamina" => sheet.Stamina,
+            "luck" => sheet.Luck,
+            _ => sheet.GetStat(stat)
+        };
+
+        private static string Phase(string phase, string body) => $"[PHASE:{phase}]\n{body}";
+
+        private static List<ChoiceOption> ReadChoiceOptions(JsonObject? call, string toolName)
+        {
+            if (call?["tool"]?.GetValue<string>() != toolName) return [];
+            if (call["arguments"] is not JsonObject args) return [];
+            return ChoiceOptionParser.ParseMany(
+                ReadStringList(args["ids"]),
+                ReadStringList(args["labels"]),
+                ReadStringList(args["actionTypes"]),
+                ReadStringList(args["details"]));
+        }
+
+        private static List<string> ReadStringList(JsonNode? node)
+        {
+            if (node is not JsonArray array) return [];
+            return [.. array.Select(item => item?.GetValue<string>() ?? string.Empty)];
+        }
+
+        private static string? ReadString(JsonObject args, string key)
+        {
+            if (args[key] is JsonValue value && value.TryGetValue<string>(out var result))
+                return result;
+            return null;
+        }
+
+        private static int? ReadInt(JsonObject args, string key)
+        {
+            if (args[key] is JsonValue value && value.TryGetValue<int>(out var result))
+                return result;
+            return null;
+        }
+
+        private async Task<AgentTurn> InvokeAgentAsync(IChatSession session, ChatSessionSnapshot? baseSnapshot, string prompt, bool appendToStory, CancellationToken ct)
+        {
+            if (baseSnapshot is not null)
+            {
+                session.LoadSnapshot(baseSnapshot);
+                await session.WarmupPrefillAsync();
+            }
+
+            var text = new StringBuilder();
+            JsonObject? toolCall = null;
+
+            await foreach (var entry in session.GetResponseStreamAsync(prompt, null, ct))
+            {
+                if (entry.Status == ChatStatus.Responding && entry.Token is { Length: > 0 } token)
+                {
+                    text.Append(token);
+                    if (appendToStory) await GameStateView.AppendStoryAsync(token);
+                }
+                else if (entry.Status == ChatStatus.ToolCall)
+                {
+                    toolCall = entry.ToolCall;
+                }
+                else if (!string.IsNullOrWhiteSpace(entry.Error))
+                {
+                    throw new InvalidOperationException(entry.Error);
+                }
+            }
+
+            return new AgentTurn(text.ToString().Trim(), toolCall);
+        }
+
+        private static ChatSessionSnapshot CreateBase(IChatSession session)
+        {
+            session.InitializeChat();
+            return session.GetSnapshot();
         }
 
         private bool BuildCaches(bool debug, CancellationTokenSource cancellationToken, IProgress<float> progress, out string[] errors)

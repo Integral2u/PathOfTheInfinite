@@ -1,5 +1,6 @@
 ﻿using PathOfTheInfinite.Views.Pages;
 using PathOfTheInfiniteCore;
+using PathOfTheInfiniteCore.Interaction;
 using PathOfTheInfiniteCore.States;
 using PathOfTheInfiniteCore.World;
 using System;
@@ -33,6 +34,8 @@ namespace PathOfTheInfinite.States
         private ContentControl RightCurrentHost => _showingRightA ? RightPageA : RightPageB;
         private ContentControl RightNextHost => _showingRightA ? RightPageB : RightPageA;
         public Action? OnExit { get; set; }
+        public Action? OnBegin { get; set; }
+        public Action<ChoiceOption>? OnChoiceSelected { get; set; }
         public Action? OnCancelLoading { get; set; }
         public Action<string?> ContinueWithPrompt { get; set; }
         public SaveGame CurrentGame { get; set; }
@@ -169,7 +172,11 @@ namespace PathOfTheInfinite.States
                             await SwapLeftContentAsync(new ProloguePage(CurrentGame));
                             await SwapRightContentAsync(new BeginPage()
                             {
-                                OnClick = () => { ContinueWithPrompt?.Invoke(null); }
+                                OnClick = () =>
+                                {
+                                    if (OnBegin is not null) OnBegin();
+                                    else ContinueWithPrompt?.Invoke(null);
+                                }
                             });
                             break;
                         case PathOfTheInfiniteCore.Interaction.InteractionState.GENERATING:
@@ -184,7 +191,6 @@ namespace PathOfTheInfinite.States
                         case PathOfTheInfiniteCore.Interaction.InteractionState.CHANCE:
                             break;
                     }
-                    throw new NotImplementedException();
                 }
                 else
                 {
@@ -195,6 +201,54 @@ namespace PathOfTheInfinite.States
                 return;
             });
 
+        }
+
+        public async Task AppendStoryAsync(string token)
+        {
+            if (string.IsNullOrEmpty(token)) return;
+            var page = await EnsureStoryPageAsync();
+            await Application.Current.Dispatcher.InvokeAsync(() => page.AppendStoryToken(token));
+        }
+
+        public async Task ShowChoicesAsync(ChoiceState state)
+        {
+            var page = await Application.Current.Dispatcher.InvokeAsync(() =>
+            {
+                var choicePage = new ChoicePage();
+                choicePage.SetChoices(state.Prompt, state.Options);
+                choicePage.OnSelected = option => OnChoiceSelected?.Invoke(option);
+                return choicePage;
+            });
+            await Application.Current.Dispatcher.Invoke(() => SwapRightContentAsync(page));
+        }
+
+        public Task ShowBattleAsync(BattleState state) => ShowPlaceholderAsync($"Battle: {state.Enemy?.Name ?? "Unknown Foe"}");
+
+        public Task ShowShopAsync(ShopState state) => ShowPlaceholderAsync($"Shop: {state.Name}");
+
+        public Task ShowChanceAsync(ChanceState state) => ShowPlaceholderAsync($"Chance: {state.Game.Type}");
+
+        private async Task<StoryPage> EnsureStoryPageAsync()
+        {
+            if (CurrentStoryControl is StoryPage existing) return existing;
+            var page = new StoryPage(CurrentGame);
+            CurrentStoryControl = page;
+            await Application.Current.Dispatcher.Invoke(() => SwapLeftContentAsync(page));
+            SetStoryOptionsIsEnabled();
+            return page;
+        }
+
+        private async Task ShowPlaceholderAsync(string text)
+        {
+            var block = new TextBlock
+            {
+                Text = text,
+                TextWrapping = TextWrapping.Wrap,
+                FontFamily = new FontFamily("Georgia"),
+                FontSize = 24,
+                Margin = new Thickness(10)
+            };
+            await Application.Current.Dispatcher.Invoke(() => SwapRightContentAsync(block));
         }
 
         private void SetStoryOptionsIsEnabled() => StoryButton.IsEnabled = CurrentStoryControl != null;
