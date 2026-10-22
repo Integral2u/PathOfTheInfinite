@@ -231,24 +231,33 @@ namespace PathOfTheInfinite.States
         private async Task<StoryPage> EnsureStoryPageAsync()
         {
             if (CurrentStoryControl is StoryPage existing) return existing;
-            var page = new StoryPage(CurrentGame);
-            CurrentStoryControl = page;
-            await Application.Current.Dispatcher.Invoke(() => SwapLeftContentAsync(page));
-            SetStoryOptionsIsEnabled();
+
+            var page = await Application.Current.Dispatcher.InvokeAsync(() =>
+            {
+                var storyPage = new StoryPage(CurrentGame);
+                CurrentStoryControl = storyPage;
+                return storyPage;
+            });
+
+            var swap = Application.Current.Dispatcher.Invoke(() => SwapLeftContentAsync(page));
+            await swap;
+            await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
             return page;
         }
 
         private async Task ShowPlaceholderAsync(string text)
         {
-            var block = new TextBlock
+            var block = await Application.Current.Dispatcher.InvokeAsync(() => new TextBlock
             {
                 Text = text,
                 TextWrapping = TextWrapping.Wrap,
                 FontFamily = new FontFamily("Georgia"),
                 FontSize = 24,
                 Margin = new Thickness(10)
-            };
-            await Application.Current.Dispatcher.Invoke(() => SwapRightContentAsync(block));
+            });
+
+            var swap = Application.Current.Dispatcher.Invoke(() => SwapRightContentAsync(block));
+            await swap;
         }
 
         private void SetStoryOptionsIsEnabled() => StoryButton.IsEnabled = CurrentStoryControl != null;
