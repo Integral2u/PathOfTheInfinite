@@ -53,34 +53,42 @@ public partial class MainWindow : Window, IMainWindow
     private static Dictionary<string, List<string>> BuildImageMap()
     {
         var map = new Dictionary<string, List<string>>();
-        string[] files = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, @"Assets\Monsters"), "*.png");
-        foreach (var file in files)
+        var monsters = Path.Combine(AppContext.BaseDirectory, @"Assets\Monsters");
+        if (Directory.Exists(monsters))
         {
-            var names = Path.GetFileNameWithoutExtension(file).Split(',');
-            foreach (var name in names)
+            foreach (var file in Directory.GetFiles(monsters, "*.png"))
             {
-                if (map.TryGetValue(name, out List<string>? value)) value.Add(file);
-                else map[name] = [file];
+                var names = Path.GetFileNameWithoutExtension(file).Split(',');
+                foreach (var name in names)
+                {
+                    if (map.TryGetValue(name, out List<string>? value)) value.Add(file);
+                    else map[name] = [file];
+                }
             }
         }
+
+        var profiles = Path.Combine(AppContext.BaseDirectory, @"Assets\Profiles");
+        if (!Directory.Exists(profiles)) return map;
+
         foreach (var architype in Enum.GetValues<CharacterArchetype>())
         {
+            var archetypeName = architype.ToString();
 
             for (var v = 1; v <= CharacterImageSetHelpers.GetVariantCount(architype, Gender.Male); v++)
             {
-                var file = Path.Combine(AppContext.BaseDirectory, $@"Assets\Profiles\BM_{v}_Attack.png");
-                if (map.TryGetValue(nameof(architype), out List<string>? value1)) value1.Add(file);
-                else map[nameof(architype)] = [file];
-                if (map.TryGetValue($"Male {nameof(architype)}", out List<string>? value2)) value2.Add(file);
-                else map[$"Male {nameof(architype)}"] = [file];
+                var file = Path.Combine(profiles, $"BM_{v}_Attack.png");
+                if (map.TryGetValue(archetypeName, out List<string>? value1)) value1.Add(file);
+                else map[archetypeName] = [file];
+                if (map.TryGetValue($"Male {archetypeName}", out List<string>? value2)) value2.Add(file);
+                else map[$"Male {archetypeName}"] = [file];
             }
             for (var v = 1; v <= CharacterImageSetHelpers.GetVariantCount(architype, Gender.Female); v++)
             {
-                var file = Path.Combine(AppContext.BaseDirectory, $@"Assets\Profiles\BF_{v}_Attack.png");
-                if (map.TryGetValue(nameof(architype), out List<string>? value1)) value1.Add(file);
-                else map[nameof(architype)] = [file];
-                if (map.TryGetValue($"Female {nameof(architype)}", out List<string>? value2)) value2.Add(file);
-                else map[$"Female {nameof(architype)}"] = [file];
+                var file = Path.Combine(profiles, $"BF_{v}_Attack.png");
+                if (map.TryGetValue(archetypeName, out List<string>? value1)) value1.Add(file);
+                else map[archetypeName] = [file];
+                if (map.TryGetValue($"Female {archetypeName}", out List<string>? value2)) value2.Add(file);
+                else map[$"Female {archetypeName}"] = [file];
             }
         }
         return map;
