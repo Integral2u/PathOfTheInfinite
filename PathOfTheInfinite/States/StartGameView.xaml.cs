@@ -35,6 +35,7 @@ namespace PathOfTheInfinite.States
         private ContentControl RightNextHost => _showingRightA ? RightPageB : RightPageA;
         public Action? OnExit { get; set; }
         public Action? OnBegin { get; set; }
+        public Action? OnContinue { get; set; }
         public Action<ChoiceOption>? OnChoiceSelected { get; set; }
         public Action? OnCancelLoading { get; set; }
         public Action<string?> ContinueWithPrompt { get; set; }
@@ -217,6 +218,23 @@ namespace PathOfTheInfinite.States
             if (string.IsNullOrEmpty(token)) return;
             var page = await EnsureStoryPageAsync();
             await Application.Current.Dispatcher.InvokeAsync(() => page.AppendStoryToken(token));
+        }
+
+        public async Task ShowContinueAsync(string? title = null)
+        {
+            var page = await Application.Current.Dispatcher.InvokeAsync(() =>
+            {
+                var begin = new BeginPage
+                {
+                    Title = title ?? "Continue",
+                    Source = new BitmapImage(new Uri("/Assets/Icons/Forward.png", UriKind.Relative))
+                };
+                begin.OnClick = () => OnContinue?.Invoke();
+                return begin;
+            });
+
+            var swap = Application.Current.Dispatcher.Invoke(() => SwapRightContentAsync(page));
+            await swap;
         }
 
         public async Task ShowChoicesAsync(ChoiceState state)

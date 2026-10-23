@@ -9,7 +9,7 @@
     <Grid>
         <!--<Image Source="/Assets/Art/Art01.png" Opacity="0.5"/>-->
         <StackPanel VerticalAlignment="Center">
-            <TextBlock VerticalAlignment="Center" HorizontalAlignment="Center" Text="Begin" Foreground="#28211A" FontFamily="Georgia" FontSize="38"/>
+            <TextBlock x:Name="TitleText" VerticalAlignment="Center" HorizontalAlignment="Center" Text="Begin" Foreground="#28211A" FontFamily="Georgia" FontSize="38"/>
             <Border Grid.Column="1" BorderBrush="#28211A" BorderThickness="0,1,0,1" Margin="20">
                 <controls:ImageButton x:Name="QuestButton" Height="200" Width="200" Source="/Assets/Icons/Quests.png" OnClick="QuestButton_Click"/>
             </Border>
