@@ -28,6 +28,7 @@ namespace PathOfTheInfiniteCore.Interaction
         public const int ExtraPlayerPointsPerBook = 4; //+roll
         public const int ReduceHealthEveryNthTurn = 3;
         public const int TargetTurns = 40; // story driven by agent.
+        public const int EndingWarningTurns = 5;
         
         //generate enemystats based on turns and level
         public EnemySheet GenerateStats(SaveGame saveGame, string name, string? image)

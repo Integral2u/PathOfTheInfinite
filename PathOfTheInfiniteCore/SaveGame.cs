@@ -26,6 +26,10 @@ namespace PathOfTheInfiniteCore
         public List<BattleRecord> Battles { get; set; } = [];
         public List<StorySegment> StorySegments { get; set; } = [];
         public List<BookRecord> Books { get; set; } = [];
+        public CharacterSnapshot? BookStart { get; set; }
+        public string LastOutcome { get; set; } = string.Empty;
+        public bool BonusStatRollAvailable { get; set; }
+        public bool BonusAbilityAvailable { get; set; }
         public string Prologue { get; set; } = string.Empty;
         public ChatSessionSnapshot? StoryArcWriterSnapshot { get; set; }
         public ChatSessionSnapshot? DungeonMasterSnapshot { get; set; }

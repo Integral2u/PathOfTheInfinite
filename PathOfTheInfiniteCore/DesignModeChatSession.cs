@@ -216,6 +216,19 @@ namespace PathOfTheInfiniteCore
                     return true;
 
                 case "CONSEQUENCE":
+                    if (input.Contains("[ENDING]", StringComparison.OrdinalIgnoreCase)
+                        && StoryEngine.SaveGame.PendingBattle is null)
+                    {
+                        var outcome = StoryEngine.SaveGame.Books.Count % 2 == 0 ? "victory" : "death";
+                        toolName = "end_adventure";
+                        arguments = new JsonObject
+                        {
+                            ["outcome"] = outcome,
+                            ["summary"] = $"The tale of {StoryEngine.SaveGame.CharacterSheet.Name} comes to a close."
+                        };
+                        return true;
+                    }
+
                     toolName = "relay_summary";
                     arguments = new JsonObject
                     {

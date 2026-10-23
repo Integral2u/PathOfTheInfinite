@@ -197,6 +197,8 @@ namespace PathOfTheInfinite.Views.Pages
 
             var builder = new StringBuilder();
             builder.AppendLine($"Book {StoryHelpers.IntToRoman(_selectedBook.Number)}");
+            if (!string.IsNullOrWhiteSpace(_selectedBook.Outcome))
+                builder.AppendLine($"Outcome: {_selectedBook.Outcome}");
             builder.AppendLine();
             builder.AppendLine("Prologue");
             builder.AppendLine(_selectedBook.Prologue);

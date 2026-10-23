@@ -24,8 +24,19 @@ namespace PathOfTheInfiniteCore.World
     public sealed class BookRecord
     {
         public int Number { get; set; }
+        public string Outcome { get; set; } = string.Empty;
         public string Prologue { get; set; } = string.Empty;
         public List<StorySegment> Segments { get; set; } = [];
         public List<BattleRecord> Battles { get; set; } = [];
+    }
+
+    public sealed class CharacterSnapshot
+    {
+        public Dictionary<string, int> Stats { get; set; } = [];
+        public int BaseHealth { get; set; }
+        public int BaseSkill { get; set; }
+        public int BaseStamina { get; set; }
+        public int BaseLuck { get; set; }
+        public List<string> Abilities { get; set; } = [];
     }
 }

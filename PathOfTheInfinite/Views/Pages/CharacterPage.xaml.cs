@@ -25,6 +25,14 @@ namespace PathOfTheInfinite.Views.Pages
             LuckText.Text = StatLine("Luck", sheet.Luck, sheet.BaseLuck);
             GoldText.Text = $"Gold  {sheet.Gold}";
 
+            if (!string.IsNullOrWhiteSpace(game.LastOutcome))
+            {
+                var bonus = game.BonusStatRollAvailable || game.BonusAbilityAvailable
+                    ? $" Bonus: {(game.BonusStatRollAvailable ? "stat roll" : string.Empty)}{(game.BonusStatRollAvailable && game.BonusAbilityAvailable ? ", " : string.Empty)}{(game.BonusAbilityAvailable ? "ability" : string.Empty)}."
+                    : string.Empty;
+                BookResultText.Text = $"Previous book: {game.LastOutcome}.{bonus}";
+            }
+
             AbilitiesText.Text = sheet.Abilities.Count == 0
                 ? "None"
                 : string.Join(", ", sheet.Abilities);

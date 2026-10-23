@@ -36,6 +36,7 @@
                 <TextBlock x:Name="SkillText" FontFamily="Georgia" FontSize="16" Foreground="#28211A"/>
                 <TextBlock x:Name="LuckText" FontFamily="Georgia" FontSize="16" Foreground="#28211A"/>
                 <TextBlock x:Name="GoldText" FontFamily="Georgia" FontSize="16" Foreground="#28211A" Margin="0,8,0,0"/>
+                <TextBlock x:Name="BookResultText" TextWrapping="Wrap" FontFamily="Georgia" FontSize="14" Foreground="#6B5B45" Margin="0,8,0,0"/>
             </StackPanel>
         </Grid>
 

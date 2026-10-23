@@ -34,6 +34,7 @@ namespace PathOfTheInfiniteCore
         private string _lastScene = string.Empty;
         private string _lastResult = string.Empty;
         private string _turnContext = string.Empty;
+        private string _pendingOutcome = string.Empty;
         private bool _adventureEnded;
 
         private static readonly Func<string, JsonObject, CancellationToken, Task<ToolRequestResult>> ReturnToCaller =
@@ -87,6 +88,8 @@ namespace PathOfTheInfiniteCore
             SaveGame.Prologue ??= string.Empty;
             if (SaveGame.CharacterSheet.BaseStamina <= 0 && SaveGame.CharacterSheet.Stamina > 0)
                 SaveGame.CharacterSheet.CommitBaseStats();
+            if (SaveGame.BookStart is null)
+                SaveGame.BookStart = CaptureBookStart();
 
             var cacheLoaderPage = await GameStateView.SetLoadingView();
             GameStateView.OnCancelLoading = () => CancellationToken.Cancel();
@@ -199,6 +202,7 @@ namespace PathOfTheInfiniteCore
 
             if (SaveGame.CharacterSheet.Stamina <= 0)
             {
+                _pendingOutcome = "death";
                 var ending = "Your stamina is spent. The adventure ends here.";
                 SaveGame.Story.AddBeat(ending);
                 SaveGame.StorySegments.Add(new StorySegment
@@ -237,6 +241,7 @@ namespace PathOfTheInfiniteCore
 
             if (choice.ActionType == ActionType.End)
             {
+                _pendingOutcome = (choice.Action as EndAction)?.Outcome ?? "abandoned";
                 await FinishAsync(result, ct);
                 return;
             }
@@ -265,9 +270,16 @@ namespace PathOfTheInfiniteCore
 
             if (SaveGame.PendingBattle is not null)
             {
-                SaveGame.CurrentState = InteractionState.CHOICE;
                 if (SaveGame.ChoiceState is not null)
+                {
+                    if (choice.ActionType != ActionType.Shop)
+                        SaveGame.ChoiceState.Options.RemoveAll(option => option.Id == choice.Id);
+
+                    SaveGame.ChoiceState.Prompt = $"{SaveGame.PendingBattle.Enemy?.Name ?? "The enemy"} still blocks the way.";
+                    SaveGame.CurrentState = InteractionState.CHOICE;
                     await GameStateView.ShowChoicesAsync(SaveGame.ChoiceState);
+                }
+
                 SaveGame.Save(SaveGame.AutoSaveFile, out _);
                 return;
             }
@@ -543,13 +555,14 @@ namespace PathOfTheInfiniteCore
 
         private Task FinishAsync(string result, CancellationToken ct)
         {
-            ArchiveCurrentBook();
+            ArchiveCurrentBook(_pendingOutcome);
+            _pendingOutcome = string.Empty;
             SaveGame.CurrentState = InteractionState.PROLOGUE;
             SaveGame.Save(SaveGame.AutoSaveFile, out _);
             return Task.CompletedTask;
         }
 
-        private void ArchiveCurrentBook()
+        private void ArchiveCurrentBook(string outcome)
         {
             if (string.IsNullOrWhiteSpace(SaveGame.Prologue)
                 && SaveGame.StorySegments.Count == 0
@@ -564,15 +577,32 @@ namespace PathOfTheInfiniteCore
                 SaveGame.Books.Add(new BookRecord
                 {
                     Number = number,
+                    Outcome = outcome,
                     Prologue = SaveGame.Prologue,
                     Segments = [.. SaveGame.StorySegments],
                     Battles = [.. SaveGame.Battles]
                 });
             }
 
-            SaveGame.CharacterSheet.Level++;
-            SaveGame.CharacterSheet.ActiveBuffs.Clear();
-            SaveGame.CharacterSheet.ResetBaseStata();
+            var sheet = SaveGame.CharacterSheet;
+            var victory = outcome.Equals("victory", StringComparison.OrdinalIgnoreCase);
+            if (victory)
+            {
+                sheet.ActiveBuffs.Clear();
+                sheet.Health = sheet.BaseHealth;
+                sheet.Stamina = sheet.BaseStamina;
+                SaveGame.BonusStatRollAvailable = true;
+                SaveGame.BonusAbilityAvailable = number > 1;
+            }
+            else
+            {
+                RestoreBookStart();
+                SaveGame.BonusStatRollAvailable = false;
+                SaveGame.BonusAbilityAvailable = false;
+            }
+
+            SaveGame.LastOutcome = outcome;
+            sheet.Level++;
             SaveGame.Story = new StoryState();
             SaveGame.StorySegments.Clear();
             SaveGame.Battles.Clear();
@@ -591,6 +621,45 @@ namespace PathOfTheInfiniteCore
             SaveGame.CompactorSnapshot = null;
             _lastScene = string.Empty;
             _lastResult = string.Empty;
+            SaveGame.BookStart = CaptureBookStart();
+        }
+
+        private CharacterSnapshot CaptureBookStart()
+        {
+            var sheet = SaveGame.CharacterSheet;
+            return new CharacterSnapshot
+            {
+                Stats = new(sheet.Stats),
+                BaseHealth = sheet.BaseHealth,
+                BaseSkill = sheet.BaseSkill,
+                BaseStamina = sheet.BaseStamina,
+                BaseLuck = sheet.BaseLuck,
+                Abilities = [.. sheet.Abilities]
+            };
+        }
+
+        private void RestoreBookStart()
+        {
+            var sheet = SaveGame.CharacterSheet;
+            var snapshot = SaveGame.BookStart;
+            if (snapshot is null)
+            {
+                sheet.ActiveBuffs.Clear();
+                sheet.ResetBaseStata();
+                return;
+            }
+
+            sheet.BaseHealth = snapshot.BaseHealth;
+            sheet.BaseSkill = snapshot.BaseSkill;
+            sheet.BaseStamina = snapshot.BaseStamina;
+            sheet.BaseLuck = snapshot.BaseLuck;
+            sheet.Stats.Clear();
+            foreach (var (stat, value) in snapshot.Stats)
+                sheet.SetStat(stat, value);
+            sheet.Abilities.Clear();
+            foreach (var ability in snapshot.Abilities)
+                sheet.AddAbility(ability);
+            sheet.ActiveBuffs.Clear();
         }
 
         private async Task<string> RunConsequenceLoopAsync(ChoiceOption choice, string result, CancellationToken ct)
@@ -615,6 +684,7 @@ namespace PathOfTheInfiniteCore
                         continue;
                     case "end_adventure" when args is not null:
                         _adventureEnded = true;
+                        _pendingOutcome = ReadString(args, "outcome") ?? "victory";
                         return ReadString(args, "summary") ?? "The adventure ends.";
                     case "relay_summary" when args is not null:
                         ApplyRewards(args);
@@ -690,6 +760,24 @@ namespace PathOfTheInfiniteCore
                 SaveGame.CharacterSheet.Gold += amount;
         }
 
+        private int TargetTurns => GameEngine.DesignMode ? 6 : GameLogic.TargetTurns;
+
+        private string EndingGuidance()
+        {
+            var target = TargetTurns;
+            var warning = Math.Max(1, target - GameLogic.EndingWarningTurns);
+            if (GameEngine.DesignMode)
+                warning = Math.Max(1, target - 1);
+
+            if (SaveGame.Turn >= target)
+                return $"[ENDING] Turn {SaveGame.Turn}/{target}. The story must reach its conclusion now. Call end_adventure.";
+
+            if (SaveGame.Turn >= warning)
+                return $"[ENDING] Turn {SaveGame.Turn}/{target}. The story is nearing its conclusion. Begin steering toward a final outcome.";
+
+            return $"Turn {SaveGame.Turn}/{target}.";
+        }
+
         private string BuildScenePrompt()
         {
             var summary = SaveGame.Story.Summary.Count == 0
@@ -705,6 +793,8 @@ namespace PathOfTheInfiniteCore
 
                 Last result:
                 {(string.IsNullOrWhiteSpace(_lastResult) ? "none" : _lastResult)}
+
+                {EndingGuidance()}
 
                 Write the next scene in 2-4 short paragraphs and end at a decision point.
                 """);
@@ -740,6 +830,8 @@ namespace PathOfTheInfiniteCore
 
                 Check Narrator suggestions:
                 {suggested}
+
+                {EndingGuidance()}
 
                 Present the player's choices with present_choices. You may include, exclude, or add options.
                 Action types: story, check, chance, battle, shop, end.
@@ -779,6 +871,8 @@ namespace PathOfTheInfiniteCore
 
                 Story so far:
                 {string.Join("\n", SaveGame.Story.Summary.TakeLast(8))}
+
+                {EndingGuidance()}
 
                 Decide the consequence. If a fight begins, call begin_combat.
                 If a dice contest begins, call start_chance.
