@@ -16,6 +16,7 @@ namespace PathOfTheInfiniteCore
         public BattleState? BattleState { get; set; } //Container for the active battle state data
         public ChanceState? ChanceState { get; set; } //Container for the active chance state data
         public ChoiceState? ChoiceState { get; set; } //Container for the active choice state, list of next state(s) with state data
+        public BattleAction? PendingBattle { get; set; } //A battle option that must be fought or negated before the story can advance
         public ShopState? ShopState { get; set; } //Container for the active chance state data
         public const string AutoSaveFile = "AutoSave.game";
         public string? SaveFile { get; set; }

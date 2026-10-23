@@ -7,6 +7,13 @@ namespace PathOfTheInfiniteCore.Interaction
         ReachTarget
     }
 
+    public enum ChanceKind
+    {
+        Contest,
+        Reward,
+        Trap
+    }
+
     public sealed record ChanceGame(
         ChanceGameType Type,
         int Target = 3,
@@ -15,7 +22,8 @@ namespace PathOfTheInfiniteCore.Interaction
         int DiceSides = 6,
         string PlayerStat = "Luck",
         string? OpponentName = null,
-        int OpponentBonus = 0);
+        int OpponentBonus = 0,
+        ChanceKind Kind = ChanceKind.Contest);
 
     public sealed record ChanceRoll(
         int[] PlayerDice,

@@ -28,13 +28,20 @@ namespace PathOfTheInfinite.Views.Pages
         {
             var game = _state.Game;
             TitleText.Text = $"Chance - {GameName(game.Type)}";
-            DetailsText.Text = game.Type switch
+            var kind = game.Kind switch
+            {
+                ChanceKind.Reward => "Chest Reward",
+                ChanceKind.Trap => "Trap",
+                _ => "Contest"
+            };
+            var details = game.Type switch
             {
                 ChanceGameType.OutRollChallenger => $"First to {game.Target} wins. Up to {game.MaxRolls} rolls.\n{game.PlayerStat} vs {game.OpponentName ?? "the challenger"}",
                 ChanceGameType.FirstTo => $"First to {game.Target} wins. Up to {game.MaxRolls} rolls.",
                 ChanceGameType.ReachTarget => $"Reach {game.Target} total within {game.MaxRolls} rolls using {game.PlayerStat}.",
                 _ => string.Empty
             };
+            DetailsText.Text = kind + "\n" + details;
             if (!string.IsNullOrWhiteSpace(game.PlayerStat))
                 DetailsText.Text += $"\nYour {game.PlayerStat}: {_game.CharacterSheet.GetStat(game.PlayerStat)}";
 

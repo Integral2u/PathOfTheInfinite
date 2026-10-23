@@ -15,7 +15,7 @@ namespace PathOfTheInfiniteCore.Agents
             OnEvent = onEvent;
         }
 
-        [ToolDesc("Present the player's next choices. Action types: story, check, chance, battle, shop, end. Use chance for chests and treasure; use battle only for a real fight.")]
+        [ToolDesc("Present the player's next choices. Action types: story, check, chance, battle, shop, end. A battle option marks a real fight that stays pending until fought or negated. Use chance for chests, treasure, and traps; prefix chance details with reward, trap, or contest.")]
         public string present_choices(
             [ToolDesc("Short question or instruction shown above the choices.")] string prompt,
             [ToolDesc("Parallel choice ids.")] List<string> ids,
@@ -29,7 +29,8 @@ namespace PathOfTheInfiniteCore.Agents
             [ToolDesc("Concise summary of what just happened.")] string summary,
             [ToolDesc("Optional abilities to grant.")] List<string>? grantedAbilities = null,
             [ToolDesc("Optional items to grant.")] List<string>? grantedItems = null,
-            [ToolDesc("Optional gold change.")] int gold = 0)
+            [ToolDesc("Optional gold change.")] int gold = 0,
+            [ToolDesc("Set true only when the action resolved or avoided a pending battle.")] bool encounterResolved = false)
             => "ok";
 
         [ToolDesc("Begin a story-forced combat. A battle option must be fought to resolution; only an explicit non-combat choice avoids it.")]
@@ -48,7 +49,8 @@ namespace PathOfTheInfiniteCore.Agents
             [ToolDesc("Maximum rolls.")] int maxRolls = 5,
             [ToolDesc("Player stat to use, e.g. Luck.")] string stat = "Luck",
             [ToolDesc("Optional opponent name.")] string? opponentName = null,
-            [ToolDesc("Optional opponent bonus.")] int opponentBonus = 0)
+            [ToolDesc("Optional opponent bonus.")] int opponentBonus = 0,
+            [ToolDesc("Chance kind: reward, trap, or contest.")] string kind = "contest")
             => "ok";
 
         [ToolDesc("End the adventure.")]

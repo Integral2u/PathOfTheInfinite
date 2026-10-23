@@ -60,7 +60,9 @@ namespace PathOfTheInfiniteCore.Agents
                 .WithCustomBehavior("You do not resolve dice, combat, or stat changes yourself — call the matching tool and narrate the result it returns.")
                 .WithCustomRule("Call end_adventure once the story reaches a real conclusion (victory, death, or the character abandoning the attempt) — do not just stop narrating.")
                 .WithCustomRule("If you present a battle option, that battle must be fought to resolution if the player chooses it. Always offer a non-combat way around when it makes sense, such as sneaking, talking, or using an ability.")
-                .WithCustomRule("Treat opening a chest or claiming a treasure as a chance action, not a battle.")
+                .WithCustomRule("A battle option marks an encounter that stays pending until the player fights it or takes an action that negates it. Do not advance the story while it is unresolved.")
+                .WithCustomRule("Treat opening a chest or claiming a treasure as a chance action, not a battle. For chance actions, use a reward, trap, or contest detail prefix.")
+                .WithCustomRule("When relaying a non-battle action, set encounterResolved only if the action actually defeated, avoided, or otherwise resolved the pending battle.")
                 .WithTools(new DungeonMasterTools(storyEngine, debug, onEvent));
         }
 

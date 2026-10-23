@@ -177,6 +177,12 @@ namespace PathOfTheInfiniteCore
             var prompt = turn.ToolCall?["arguments"] is JsonObject args
                 ? ReadString(args, "prompt") ?? "What do you do?"
                 : "What do you do?";
+
+            SaveGame.PendingBattle = options
+                .Select(option => option.Action)
+                .OfType<BattleAction>()
+                .FirstOrDefault();
+
             return new ChoiceState { Prompt = prompt, Options = options };
         }
 
@@ -184,6 +190,7 @@ namespace PathOfTheInfiniteCore
         {
             _adventureEnded = false;
             var storyAction = choice.ActionType is ActionType.Story or ActionType.Check or ActionType.End;
+            var battleAction = choice.Action is BattleAction;
             if (storyAction)
                 await GameStateView.BeginStoryPageAsync();
 
@@ -214,6 +221,9 @@ namespace PathOfTheInfiniteCore
                 EndAction end => await RunEndAsync(end, ct),
                 _ => await ResolveActionAsync(choice, ct)
             };
+
+            if (battleAction)
+                SaveGame.PendingBattle = null;
 
             _lastResult = result;
             SaveGame.Story.AddBeat(result);
@@ -252,6 +262,15 @@ namespace PathOfTheInfiniteCore
 
             SaveGame.CharacterSheet.TickBuffs();
             SaveGame.Save(SaveGame.AutoSaveFile, out _);
+
+            if (SaveGame.PendingBattle is not null)
+            {
+                SaveGame.CurrentState = InteractionState.CHOICE;
+                if (SaveGame.ChoiceState is not null)
+                    await GameStateView.ShowChoicesAsync(SaveGame.ChoiceState);
+                SaveGame.Save(SaveGame.AutoSaveFile, out _);
+                return;
+            }
 
             if (storyAction)
             {
@@ -561,6 +580,7 @@ namespace PathOfTheInfiniteCore
             SaveGame.Turn = 0;
             SaveGame.CurrentState = InteractionState.PROLOGUE;
             SaveGame.ChoiceState = null;
+            SaveGame.PendingBattle = null;
             SaveGame.BattleState = null;
             SaveGame.ChanceState = null;
             SaveGame.ShopState = null;
@@ -598,6 +618,12 @@ namespace PathOfTheInfiniteCore
                         return ReadString(args, "summary") ?? "The adventure ends.";
                     case "relay_summary" when args is not null:
                         ApplyRewards(args);
+                        if (args["encounterResolved"] is JsonValue resolved
+                            && resolved.TryGetValue<bool>(out var resolvedValue)
+                            && resolvedValue)
+                        {
+                            SaveGame.PendingBattle = null;
+                        }
                         return ReadString(args, "summary") ?? result;
                     default:
                         return result;
@@ -615,7 +641,9 @@ namespace PathOfTheInfiniteCore
                 ReadInt(args, "stamina"),
                 ReadInt(args, "skill"),
                 ReadString(args, "image"));
-            return await RunBattleAsync(new BattleAction(enemy), ct);
+            var result = await RunBattleAsync(new BattleAction(enemy), ct);
+            SaveGame.PendingBattle = null;
+            return result;
         }
 
         private async Task<string> RunChanceFromArgsAsync(JsonObject args, CancellationToken ct)
@@ -623,13 +651,17 @@ namespace PathOfTheInfiniteCore
             var type = Enum.TryParse<ChanceGameType>(ReadString(args, "gameType"), true, out var gameType)
                 ? gameType
                 : ChanceGameType.OutRollChallenger;
+            var kind = Enum.TryParse<ChanceKind>(ReadString(args, "kind"), true, out var parsedKind)
+                ? parsedKind
+                : ChanceKind.Contest;
             var game = new ChanceGame(
                 type,
                 ReadInt(args, "target") ?? 3,
                 ReadInt(args, "maxRolls") ?? 5,
                 PlayerStat: ReadString(args, "stat") ?? "Luck",
                 OpponentName: ReadString(args, "opponentName"),
-                OpponentBonus: ReadInt(args, "opponentBonus") ?? 0);
+                OpponentBonus: ReadInt(args, "opponentBonus") ?? 0,
+                Kind: kind);
             return await RunChanceAsync(new ChanceAction(game), ct);
         }
 

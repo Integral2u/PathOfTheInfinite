@@ -58,15 +58,23 @@ namespace PathOfTheInfiniteCore.Interaction
         private static ChanceAction ParseChance(string? detail)
         {
             var parts = Split(detail);
-            var gameType = parts.Count > 0 && Enum.TryParse<ChanceGameType>(parts[0], ignoreCase: true, out var type)
+            var kind = ChanceKind.Contest;
+            var index = 0;
+            if (parts.Count > 0 && Enum.TryParse<ChanceKind>(parts[0], ignoreCase: true, out var parsedKind))
+            {
+                kind = parsedKind;
+                index = 1;
+            }
+
+            var gameType = parts.Count > index && Enum.TryParse<ChanceGameType>(parts[index], ignoreCase: true, out var type)
                 ? type
                 : ChanceGameType.OutRollChallenger;
-            var target = ParseInt(parts, 1, 3);
-            var maxRolls = ParseInt(parts, 2, 5);
-            var stat = parts.Count > 3 && !string.IsNullOrWhiteSpace(parts[3]) ? parts[3].Trim() : "Luck";
-            var opponent = parts.Count > 4 && !string.IsNullOrWhiteSpace(parts[4]) ? parts[4].Trim() : null;
-            var opponentBonus = ParseInt(parts, 5, 0);
-            return new ChanceAction(new ChanceGame(gameType, target, maxRolls, PlayerStat: stat, OpponentName: opponent, OpponentBonus: opponentBonus));
+            var target = ParseInt(parts, index + 1, 3);
+            var maxRolls = ParseInt(parts, index + 2, 5);
+            var stat = parts.Count > index + 3 && !string.IsNullOrWhiteSpace(parts[index + 3]) ? parts[index + 3].Trim() : "Luck";
+            var opponent = parts.Count > index + 4 && !string.IsNullOrWhiteSpace(parts[index + 4]) ? parts[index + 4].Trim() : null;
+            var opponentBonus = ParseInt(parts, index + 5, 0);
+            return new ChanceAction(new ChanceGame(gameType, target, maxRolls, PlayerStat: stat, OpponentName: opponent, OpponentBonus: opponentBonus, Kind: kind));
         }
 
         private static BattleAction ParseBattle(string? detail)
