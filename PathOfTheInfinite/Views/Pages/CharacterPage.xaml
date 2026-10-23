@@ -1,0 +1,54 @@
+<UserControl x:Class="PathOfTheInfinite.Views.Pages.CharacterPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             mc:Ignorable="d"
+             Height="580" Width="500" d:Background="AntiqueWhite">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock HorizontalAlignment="Center"
+                   Text="Character"
+                   Foreground="#28211A"
+                   FontFamily="Georgia"
+                   FontSize="30"
+                   Margin="0,0,0,6"/>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="190"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Image x:Name="CharacterImage" Width="170" Height="230" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Top"/>
+
+            <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                <TextBlock x:Name="NameText" FontFamily="Georgia" FontSize="26" Foreground="#28211A"/>
+                <TextBlock x:Name="ClassText" FontFamily="Georgia" FontSize="16" Foreground="#28211A" Margin="0,0,0,8"/>
+                <TextBlock x:Name="HealthText" FontFamily="Georgia" FontSize="16" Foreground="#28211A"/>
+                <TextBlock x:Name="StaminaText" FontFamily="Georgia" FontSize="16" Foreground="#28211A"/>
+                <TextBlock x:Name="SkillText" FontFamily="Georgia" FontSize="16" Foreground="#28211A"/>
+                <TextBlock x:Name="LuckText" FontFamily="Georgia" FontSize="16" Foreground="#28211A"/>
+                <TextBlock x:Name="GoldText" FontFamily="Georgia" FontSize="16" Foreground="#28211A" Margin="0,8,0,0"/>
+            </StackPanel>
+        </Grid>
+
+        <StackPanel Grid.Row="2" Margin="0,10,0,0">
+            <TextBlock Text="Abilities" FontFamily="Georgia" FontSize="18" Foreground="#28211A"/>
+            <TextBlock x:Name="AbilitiesText" TextWrapping="Wrap" FontFamily="Georgia" FontSize="15" Foreground="#28211A" Margin="0,2,0,0"/>
+        </StackPanel>
+
+        <StackPanel Grid.Row="3" Margin="0,10,0,0">
+            <TextBlock Text="Active Effects" FontFamily="Georgia" FontSize="18" Foreground="#28211A"/>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Height="120">
+                <TextBlock x:Name="BuffsText" TextWrapping="Wrap" FontFamily="Georgia" FontSize="15" Foreground="#28211A" Margin="0,2,0,0"/>
+            </ScrollViewer>
+        </StackPanel>
+    </Grid>
+</UserControl>

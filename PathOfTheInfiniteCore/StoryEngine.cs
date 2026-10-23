@@ -136,7 +136,17 @@ namespace PathOfTheInfiniteCore
             if (startNewPage)
                 await GameStateView.BeginStoryPageAsync();
             var scene = await InvokeAgentAsync(GetStoryArcWriter(), null, BuildScenePrompt(), appendToStory: true, ct);
-            if (!string.IsNullOrWhiteSpace(scene.Text)) _lastScene = scene.Text;
+            if (!string.IsNullOrWhiteSpace(scene.Text))
+            {
+                _lastScene = scene.Text;
+                SaveGame.StorySegments.Add(new StorySegment
+                {
+                    Text = scene.Text,
+                    Kind = "scene",
+                    Turn = SaveGame.Turn,
+                    Book = SaveGame.CharacterSheet.Level + 1
+                });
+            }
 
             var suggestions = await GetSuggestionsAsync(_lastScene, ct);
             var choices = await GetChoicesAsync(_lastScene, suggestions, ct);
@@ -198,6 +208,13 @@ namespace PathOfTheInfiniteCore
 
             _lastResult = result;
             SaveGame.Story.AddBeat(result);
+            SaveGame.StorySegments.Add(new StorySegment
+            {
+                Text = result,
+                Kind = choice.ActionType == ActionType.End ? "epilogue" : "result",
+                Turn = SaveGame.Turn,
+                Book = SaveGame.CharacterSheet.Level + 1
+            });
 
             if (choice.ActionType == ActionType.End)
             {
@@ -208,6 +225,7 @@ namespace PathOfTheInfiniteCore
             var relay = await RunConsequenceLoopAsync(choice, result, ct);
             _lastResult = relay;
             SaveGame.Story.AddBeat(relay);
+            SaveGame.CharacterSheet.TickBuffs();
             SaveGame.Save(SaveGame.AutoSaveFile, out _);
 
             if (storyAction)
@@ -269,6 +287,18 @@ namespace PathOfTheInfiniteCore
                 ct);
             state.Result = result;
             SaveGame.BattleState = state;
+            SaveGame.Battles.Add(new BattleRecord
+            {
+                EnemyName = enemy.Name,
+                EnemyType = enemy.Type,
+                Stamina = enemy.StartStamina,
+                Skill = enemy.StartSkill,
+                DamageDealt = Math.Clamp(enemy.StartStamina - enemy.Stamina, 0, enemy.StartStamina),
+                PlayerWon = result == BattleResult.PlayerWins,
+                Turn = SaveGame.Turn,
+                Book = SaveGame.CharacterSheet.Level + 1,
+                Image = enemy.Image
+            });
 
             return result switch
             {

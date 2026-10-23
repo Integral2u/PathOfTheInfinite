@@ -66,6 +66,19 @@ namespace PathOfTheInfiniteCore.Interaction
             return new CheckResult(roll, statValue, difficulty, margin >= 0, margin);
         }
 
+        public static bool UseItem(CharacterSheet sheet, InventoryItem item)
+        {
+            if (item.Buffs is not { Length: > 0 }) return false;
+
+            foreach (var buff in item.Buffs)
+                sheet.ApplyBuff(item.Name, buff.Name, buff.BuffStatAmount, buff.BuffStatTurns);
+
+            if (item.Discard)
+                sheet.Inventory.Remove(item);
+
+            return true;
+        }
+
         //Called before prompt back to Dungeon master as may result in out of health and death.
         public string EndTurn(StoryEngine story, string prompt)
         {

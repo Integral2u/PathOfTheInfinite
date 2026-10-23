@@ -299,9 +299,27 @@ namespace PathOfTheInfinite.States
             await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
         }
 
-        private void CharacterButton_Click(object sender, EventArgs e)
+        private async void CharacterButton_Click(object sender, EventArgs e)
         {
+            await ShowSidePageAsync(new CharacterPage(CurrentGame));
+        }
 
+        private async void InventoryButton_Click(object sender, EventArgs e)
+        {
+            await ShowSidePageAsync(new InventoryPage(CurrentGame));
+        }
+
+        private async void LoreButton_Click(object sender, EventArgs e)
+        {
+            await ShowSidePageAsync(new LorePage(CurrentGame));
+        }
+
+        private async Task ShowSidePageAsync(UserControl page)
+        {
+            ShowingInteraction = false;
+            var swap = Application.Current.Dispatcher.Invoke(() => SwapRightContentAsync(page));
+            await swap;
+            await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
         }
 
         private async void StoryButton_Click(object sender, EventArgs e)

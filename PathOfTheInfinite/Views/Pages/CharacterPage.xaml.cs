@@ -1,0 +1,41 @@
+using PathOfTheInfinite.Controls;
+using PathOfTheInfiniteCore;
+using PathOfTheInfiniteCore.World;
+using System.Windows.Controls;
+
+namespace PathOfTheInfinite.Views.Pages
+{
+    public partial class CharacterPage : UserControl
+    {
+        public CharacterPage(SaveGame game)
+        {
+            InitializeComponent();
+
+            var sheet = game.CharacterSheet;
+            NameText.Text = sheet.Name;
+            ClassText.Text = $"{CharacterHelper.ArchetypeName(sheet.Class)}  -  Book {StoryHelpers.IntToRoman(sheet.Level + 1)}";
+
+            var images = CharacterImageSetHelpers.GetImageSet(sheet);
+            if (images.TryGetValue(CharacterImageSetViews.Profile, out var image))
+                CharacterImage.Source = image;
+
+            HealthText.Text = StatLine("Health", sheet.Health, sheet.BaseHealth);
+            StaminaText.Text = StatLine("Stamina", sheet.Stamina, sheet.BaseStamina);
+            SkillText.Text = StatLine("Skill", sheet.Skill, sheet.BaseSkill);
+            LuckText.Text = StatLine("Luck", sheet.Luck, sheet.BaseLuck);
+            GoldText.Text = $"Gold  {sheet.Gold}";
+
+            AbilitiesText.Text = sheet.Abilities.Count == 0
+                ? "None"
+                : string.Join(", ", sheet.Abilities);
+
+            BuffsText.Text = sheet.ActiveBuffs.Count == 0
+                ? "None"
+                : string.Join("\n", sheet.ActiveBuffs.Select(buff =>
+                    $"{buff.Source}: +{buff.Amount} {buff.Stat} ({buff.TurnsRemaining} turn{(buff.TurnsRemaining == 1 ? string.Empty : "s")} left)"));
+        }
+
+        private static string StatLine(string label, int current, int baseValue)
+            => $"{label}  {current} / {(baseValue > 0 ? baseValue : current)}";
+    }
+}

@@ -22,6 +22,8 @@ namespace PathOfTheInfiniteCore
         public string SaveName => Path.GetFileNameWithoutExtension(string.IsNullOrWhiteSpace(SaveFile) ? AutoSaveFile : SaveFile);
         public required CharacterSheet CharacterSheet { get; set; }
         public StoryState Story { get; set; } = new();
+        public List<BattleRecord> Battles { get; set; } = [];
+        public List<StorySegment> StorySegments { get; set; } = [];
         public string Prologue { get; set; } = string.Empty;
         public ChatSessionSnapshot? StoryArcWriterSnapshot { get; set; }
         public ChatSessionSnapshot? DungeonMasterSnapshot { get; set; }

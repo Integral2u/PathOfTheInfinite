@@ -42,6 +42,8 @@
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <controls:ImageButton x:Name="StoryButton" Height="75" Source="/Assets/Icons/Story.png" OnClick="StoryButton_Click"/>
                         <controls:ImageButton x:Name="CharacterButton" Height="75" Source="/Assets/Icons/Character.png" OnClick="CharacterButton_Click"/>
+                        <controls:ImageButton x:Name="InventoryButton" Height="75" Source="/Assets/Icons/Inventory.png" OnClick="InventoryButton_Click"/>
+                        <controls:ImageButton x:Name="LoreButton" Height="75" Source="/Assets/Icons/Lore.png" OnClick="LoreButton_Click"/>
                         <controls:ImageButton x:Name="SettingButton" Height="80" Source="/Assets/Icons/Settings.png" OnClick="SettingButton_Click"/>
                         <controls:ImageButton x:Name="ExitButton" Height="70" Source="/Assets/Icons/No.png" OnClick="ExitButton_Click"/>
                     </StackPanel>
