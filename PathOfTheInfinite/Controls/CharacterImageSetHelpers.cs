@@ -28,8 +28,11 @@ namespace PathOfTheInfinite.Controls
 
         public static Dictionary<CharacterImageSetViews, BitmapImage> GetImageSet(CharacterSheet sheet)
         {
+            var count = GetVariantCount(sheet);
+            if (count <= 0) return [];
+
             var mf = sheet.Gender == Gender.Male ? "M" : "F";
-            var v = Math.Clamp(sheet.ImageSetVariant, 1, GetVariantCount(sheet));
+            var v = Math.Clamp(sheet.ImageSetVariant, 1, count);
             switch (sheet.Class)
             {
                 case CharacterArchetype.BARBARIAN:
