@@ -171,7 +171,10 @@ namespace PathOfTheInfiniteCore
 
         private async Task HandleChoiceAsync(ChoiceOption choice, CancellationToken ct)
         {
-            await GameStateView.BeginStoryPageAsync();
+            var storyAction = choice.ActionType is ActionType.Story or ActionType.Check or ActionType.End;
+            if (storyAction)
+                await GameStateView.BeginStoryPageAsync();
+
             _turnContext = _logic.EndTurn(this, choice.Label);
             SaveGame.Story.AddBeat($"Turn {SaveGame.Turn}: {choice.Label}");
 
@@ -206,8 +209,16 @@ namespace PathOfTheInfiniteCore
             _lastResult = relay;
             SaveGame.Story.AddBeat(relay);
             SaveGame.Save(SaveGame.AutoSaveFile, out _);
-            await GameStateView.AppendStoryAsync("\n\n");
-            await RunBeatAsync(ct, startNewPage: false);
+
+            if (storyAction)
+            {
+                await GameStateView.AppendStoryAsync("\n\n");
+                await RunBeatAsync(ct, startNewPage: false);
+            }
+            else
+            {
+                await RunBeatAsync(ct, startNewPage: true);
+            }
         }
 
         private async Task<string> ResolveActionAsync(ChoiceOption choice, CancellationToken ct)
@@ -259,14 +270,12 @@ namespace PathOfTheInfiniteCore
             state.Result = result;
             SaveGame.BattleState = state;
 
-            var summary = result switch
+            return result switch
             {
                 BattleResult.PlayerWins => $"You defeated {enemy.Name}.",
                 BattleResult.EnemyWins => $"You were slain by {enemy.Name}.",
                 _ => $"The fight with {enemy.Name} ends unresolved."
             };
-            await GameStateView.AppendStoryAsync(summary + " ");
-            return summary;
         }
 
         private async Task<BattleRound> ResolveBattleRoundAsync(BattleState state, CancellationToken ct)
@@ -328,11 +337,9 @@ namespace PathOfTheInfiniteCore
             state.Success = success;
             SaveGame.ChanceState = state;
 
-            var result = success
+            return success
                 ? $"You win the {state.Game.Type} contest."
                 : $"You lose the {state.Game.Type} contest.";
-            await GameStateView.AppendStoryAsync(result + " ");
-            return result;
         }
 
         private Task<ChanceRoll> ResolveChanceRollAsync(ChanceState state, CancellationToken ct)
@@ -400,9 +407,7 @@ namespace PathOfTheInfiniteCore
                 item => SellItemAsync(state, item),
                 ct);
 
-            var result = $"You leave {state.Name}.";
-            await GameStateView.AppendStoryAsync(result + " ");
-            return result;
+            return $"You leave {state.Name}.";
         }
 
         private Task BuyItemAsync(ShopState state, InventoryItem item)
