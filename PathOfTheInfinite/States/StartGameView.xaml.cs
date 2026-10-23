@@ -35,7 +35,6 @@ namespace PathOfTheInfinite.States
         private ContentControl RightNextHost => _showingRightA ? RightPageB : RightPageA;
         public Action? OnExit { get; set; }
         public Action? OnBegin { get; set; }
-        public Action? OnContinue { get; set; }
         public Action<ChoiceOption>? OnChoiceSelected { get; set; }
         public Action? OnCancelLoading { get; set; }
         public Action<string?> ContinueWithPrompt { get; set; }
@@ -47,6 +46,8 @@ namespace PathOfTheInfinite.States
         private LoadingPage LoadingPage;
         private SettingsPage SettingsPage;
         private UserControl? CurrentStoryControl = null;
+        private object? CurrentInteractionControl = null;
+        private bool ShowingInteraction = true;
         public StartGameView()
         {
             CurrentGame = new SaveGame
@@ -171,14 +172,17 @@ namespace PathOfTheInfinite.States
                     {
                         case PathOfTheInfiniteCore.Interaction.InteractionState.PROLOGUE:
                             await SwapLeftContentAsync(new ProloguePage(CurrentGame));
-                            await SwapRightContentAsync(new BeginPage()
+                            var beginPage = new BeginPage
                             {
                                 OnClick = () =>
                                 {
                                     if (OnBegin is not null) OnBegin();
                                     else ContinueWithPrompt?.Invoke(null);
                                 }
-                            });
+                            };
+                            CurrentInteractionControl = beginPage;
+                            ShowingInteraction = true;
+                            await SwapRightContentAsync(beginPage);
                             break;
                         case PathOfTheInfiniteCore.Interaction.InteractionState.GENERATING:
                             //exitied middle of generating 
@@ -220,23 +224,6 @@ namespace PathOfTheInfinite.States
             await Application.Current.Dispatcher.InvokeAsync(() => page.AppendStoryToken(token));
         }
 
-        public async Task ShowContinueAsync(string? title = null)
-        {
-            var page = await Application.Current.Dispatcher.InvokeAsync(() =>
-            {
-                var begin = new BeginPage
-                {
-                    Title = title ?? "Continue",
-                    Source = new BitmapImage(new Uri("/Assets/Icons/Forward.png", UriKind.Relative))
-                };
-                begin.OnClick = () => OnContinue?.Invoke();
-                return begin;
-            });
-
-            var swap = Application.Current.Dispatcher.Invoke(() => SwapRightContentAsync(page));
-            await swap;
-        }
-
         public async Task ShowChoicesAsync(ChoiceState state)
         {
             var page = await Application.Current.Dispatcher.InvokeAsync(() =>
@@ -246,7 +233,10 @@ namespace PathOfTheInfinite.States
                 choicePage.OnSelected = option => OnChoiceSelected?.Invoke(option);
                 return choicePage;
             });
+            CurrentInteractionControl = page;
+            ShowingInteraction = true;
             await Application.Current.Dispatcher.Invoke(() => SwapRightContentAsync(page));
+            await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
         }
 
         public Task ShowBattleAsync(BattleState state) => ShowPlaceholderAsync($"Battle: {state.Enemy?.Name ?? "Unknown Foe"}");
@@ -273,11 +263,14 @@ namespace PathOfTheInfinite.States
                 Margin = new Thickness(10)
             });
 
+            CurrentInteractionControl = block;
+            ShowingInteraction = true;
             var swap = Application.Current.Dispatcher.Invoke(() => SwapRightContentAsync(block));
             await swap;
+            await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
         }
 
-        private void SetStoryOptionsIsEnabled() => StoryButton.IsEnabled = CurrentStoryControl != null;
+        private void SetStoryOptionsIsEnabled() => StoryButton.IsEnabled = CurrentInteractionControl != null && !ShowingInteraction;
 
         private async void ExitButton_Click(object sender, EventArgs e)
         {
@@ -289,10 +282,12 @@ namespace PathOfTheInfinite.States
 
         private async void SettingButton_Click(object sender, EventArgs e)
         {
+            ShowingInteraction = false;
             await Application.Current.Dispatcher.InvokeAsync(async () =>
             {
                 await SwapRightContentAsync(SettingsPage);
             });
+            await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
         }
 
         private void CharacterButton_Click(object sender, EventArgs e)
@@ -302,16 +297,20 @@ namespace PathOfTheInfinite.States
 
         private async void StoryButton_Click(object sender, EventArgs e)
         {
-            if (CurrentStoryControl is null) return;
-            await SwapRightContentAsync(CurrentStoryControl);
+            if (CurrentInteractionControl is null) return;
+            ShowingInteraction = true;
+            await SwapRightContentAsync(CurrentInteractionControl);
+            await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
         }
 
         public async void ShowSaveGame()
         {
+            ShowingInteraction = false;
             await Application.Current.Dispatcher.InvokeAsync(async () =>
             {
                 await SwapRightContentAsync(new SaveGamePage(Interface, this));
             });
+            await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
         }
 
         public void RestorePreviousRightContent()

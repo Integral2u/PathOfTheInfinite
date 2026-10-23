@@ -38,7 +38,7 @@ namespace PathOfTheInfiniteCore
         private static readonly Func<string, JsonObject, CancellationToken, Task<ToolRequestResult>> ReturnToCaller =
             static (_, _, _) => Task.FromResult(ToolRequestResult.ReturnToCaller());
 
-        private sealed record StoryInput(ChoiceOption? Choice, string? Prompt, bool Continue);
+        private sealed record StoryInput(ChoiceOption? Choice, string? Prompt);
         private sealed record AgentTurn(string Text, JsonObject? ToolCall);
 
         private StoryArcWriterTools storyArcWriterTools;
@@ -97,10 +97,9 @@ namespace PathOfTheInfiniteCore
                 return;
             }
 
-            GameStateView.OnBegin = () => _input.Writer.TryWrite(new StoryInput(null, null, false));
-            GameStateView.OnContinue = () => _input.Writer.TryWrite(new StoryInput(null, null, true));
-            GameStateView.OnChoiceSelected = choice => _input.Writer.TryWrite(new StoryInput(choice, null, false));
-            GameStateView.ContinueWithPrompt = prompt => _input.Writer.TryWrite(new StoryInput(null, prompt, false));
+            GameStateView.OnBegin = () => _input.Writer.TryWrite(new StoryInput(null, null));
+            GameStateView.OnChoiceSelected = choice => _input.Writer.TryWrite(new StoryInput(choice, null));
+            GameStateView.ContinueWithPrompt = prompt => _input.Writer.TryWrite(new StoryInput(null, prompt));
             GameStateView.SetStartView();
 
             try
@@ -115,11 +114,6 @@ namespace PathOfTheInfiniteCore
             while (!ct.IsCancellationRequested)
             {
                 var input = await _input.Reader.ReadAsync(ct);
-                if (input.Continue)
-                {
-                    await RunBeatAsync(ct);
-                    continue;
-                }
                 if (input.Choice is not null)
                 {
                     await HandleChoiceAsync(input.Choice, ct);
@@ -136,10 +130,11 @@ namespace PathOfTheInfiniteCore
             }
         }
 
-        private async Task RunBeatAsync(CancellationToken ct)
+        private async Task RunBeatAsync(CancellationToken ct, bool startNewPage = true)
         {
             SaveGame.CurrentState = InteractionState.GENERATING;
-            await GameStateView.BeginStoryPageAsync();
+            if (startNewPage)
+                await GameStateView.BeginStoryPageAsync();
             var scene = await InvokeAgentAsync(GetStoryArcWriter(), null, BuildScenePrompt(), appendToStory: true, ct);
             if (!string.IsNullOrWhiteSpace(scene.Text)) _lastScene = scene.Text;
 
@@ -210,9 +205,9 @@ namespace PathOfTheInfiniteCore
             var relay = await RunConsequenceLoopAsync(choice, result, ct);
             _lastResult = relay;
             SaveGame.Story.AddBeat(relay);
-            SaveGame.CurrentState = InteractionState.RESULT;
-            await GameStateView.ShowContinueAsync();
             SaveGame.Save(SaveGame.AutoSaveFile, out _);
+            await GameStateView.AppendStoryAsync("\n\n");
+            await RunBeatAsync(ct, startNewPage: false);
         }
 
         private async Task<string> ResolveActionAsync(ChoiceOption choice, CancellationToken ct)
