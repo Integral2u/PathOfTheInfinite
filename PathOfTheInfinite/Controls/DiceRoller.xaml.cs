@@ -311,14 +311,16 @@ namespace PathOfTheInfinite.Controls
             }
         }
 
-        public void Roll(Action<int> result)
+        public void Roll(Action<int> result) => RollTo(_random.Next(1, 7), result);
+
+        public void RollTo(int value, Action<int>? result = null)
         {
             if (_isRolling)
             {
                 return;
             }
             _isRolling = true;
-            int rollResult = _random.Next(1, 7);
+            int rollResult = Math.Clamp(value, 1, 6);
 
             // _fromOrientation is where the die currently rests; ease it round to the new face
             // while an extra spin about a random axis adds the tumble.

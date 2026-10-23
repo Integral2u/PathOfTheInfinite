@@ -29,7 +29,7 @@ public partial class MainWindow : Window, IMainWindow
     private readonly MediaPlayer BackgroundMusic = new();
     private static readonly MediaPlayer SoundEffect = new();
 
-    public readonly Dictionary<string, List<string>> ImageMap;
+    public IReadOnlyDictionary<string, List<string>> ImageMap { get; }
     public MainWindow()
     {
         InitializeComponent();

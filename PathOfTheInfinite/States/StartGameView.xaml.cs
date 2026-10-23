@@ -239,35 +239,44 @@ namespace PathOfTheInfinite.States
             await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
         }
 
-        public Task ShowBattleAsync(BattleState state) => ShowPlaceholderAsync($"Battle: {state.Enemy?.Name ?? "Unknown Foe"}");
+        public async Task<BattleResult> ShowBattleAsync(BattleState state, Func<CancellationToken, Task<BattleRound>> resolveRound, CancellationToken ct = default)
+        {
+            var page = await Application.Current.Dispatcher.InvokeAsync(() => new BattlePage(CurrentGame, state, resolveRound));
+            CurrentInteractionControl = page;
+            ShowingInteraction = true;
+            var swap = Application.Current.Dispatcher.Invoke(() => SwapRightContentAsync(page));
+            await swap;
+            await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
+            return await page.Completion.WaitAsync(ct);
+        }
 
-        public Task ShowShopAsync(ShopState state) => ShowPlaceholderAsync($"Shop: {state.Name}");
+        public async Task ShowShopAsync(ShopState state, Func<InventoryItem, Task> buy, Func<InventoryItem, Task> sell, CancellationToken ct = default)
+        {
+            var page = await Application.Current.Dispatcher.InvokeAsync(() => new ShopPage(CurrentGame, state, buy, sell));
+            CurrentInteractionControl = page;
+            ShowingInteraction = true;
+            var swap = Application.Current.Dispatcher.Invoke(() => SwapRightContentAsync(page));
+            await swap;
+            await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
+            await page.Completion.WaitAsync(ct);
+        }
 
-        public Task ShowChanceAsync(ChanceState state) => ShowPlaceholderAsync($"Chance: {state.Game.Type}");
+        public async Task<bool> ShowChanceAsync(ChanceState state, Func<CancellationToken, Task<ChanceRoll>> roll, CancellationToken ct = default)
+        {
+            var page = await Application.Current.Dispatcher.InvokeAsync(() => new ChancePage(CurrentGame, state, roll));
+            CurrentInteractionControl = page;
+            ShowingInteraction = true;
+            var swap = Application.Current.Dispatcher.Invoke(() => SwapRightContentAsync(page));
+            await swap;
+            await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
+            return await page.Completion.WaitAsync(ct);
+        }
 
         private async Task<StoryPage> EnsureStoryPageAsync()
         {
             if (CurrentStoryControl is StoryPage existing) return existing;
             await BeginStoryPageAsync();
             return (StoryPage)CurrentStoryControl!;
-        }
-
-        private async Task ShowPlaceholderAsync(string text)
-        {
-            var block = await Application.Current.Dispatcher.InvokeAsync(() => new TextBlock
-            {
-                Text = text,
-                TextWrapping = TextWrapping.Wrap,
-                FontFamily = new FontFamily("Georgia"),
-                FontSize = 24,
-                Margin = new Thickness(10)
-            });
-
-            CurrentInteractionControl = block;
-            ShowingInteraction = true;
-            var swap = Application.Current.Dispatcher.Invoke(() => SwapRightContentAsync(block));
-            await swap;
-            await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
         }
 
         private void SetStoryOptionsIsEnabled() => StoryButton.IsEnabled = CurrentInteractionControl != null && !ShowingInteraction;

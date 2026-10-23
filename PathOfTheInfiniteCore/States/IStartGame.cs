@@ -1,4 +1,5 @@
 ﻿using PathOfTheInfiniteCore.Interaction;
+using PathOfTheInfiniteCore.World;
 
 namespace PathOfTheInfiniteCore.States
 {
@@ -20,8 +21,8 @@ namespace PathOfTheInfiniteCore.States
         Task BeginStoryPageAsync();
         Task AppendStoryAsync(string token);
         Task ShowChoicesAsync(ChoiceState state);
-        Task ShowBattleAsync(BattleState state);
-        Task ShowShopAsync(ShopState state);
-        Task ShowChanceAsync(ChanceState state);
+        Task<BattleResult> ShowBattleAsync(BattleState state, Func<CancellationToken, Task<BattleRound>> resolveRound, CancellationToken ct = default);
+        Task ShowShopAsync(ShopState state, Func<InventoryItem, Task> buy, Func<InventoryItem, Task> sell, CancellationToken ct = default);
+        Task<bool> ShowChanceAsync(ChanceState state, Func<CancellationToken, Task<ChanceRoll>> roll, CancellationToken ct = default);
     }
 }

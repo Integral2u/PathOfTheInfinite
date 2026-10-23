@@ -1,0 +1,75 @@
+<UserControl x:Class="PathOfTheInfinite.Views.Pages.ChancePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:controls="clr-namespace:PathOfTheInfinite.Controls"
+             mc:Ignorable="d"
+             Height="580" Width="500" d:Background="AntiqueWhite">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="TitleText"
+                   HorizontalAlignment="Center"
+                   Text="Chance"
+                   Foreground="#28211A"
+                   FontFamily="Georgia"
+                   FontSize="30"
+                   Margin="0,0,0,4"/>
+
+        <TextBlock x:Name="DetailsText"
+                   Grid.Row="1"
+                   HorizontalAlignment="Center"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap"
+                   FontFamily="Georgia"
+                   FontSize="16"
+                   Foreground="#28211A"
+                   Margin="0,0,0,8"/>
+
+        <Grid Grid.Row="2" Margin="0,4,0,4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Center">
+                <Viewbox Width="82" Height="82"><controls:DiceRoller x:Name="PlayerDie1" Width="120" Height="120"/></Viewbox>
+                <Viewbox Width="82" Height="82"><controls:DiceRoller x:Name="PlayerDie2" Width="120" Height="120"/></Viewbox>
+            </StackPanel>
+            <StackPanel x:Name="OpponentPanel" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed">
+                <Viewbox Width="82" Height="82"><controls:DiceRoller x:Name="OpponentDie1" Width="120" Height="120"/></Viewbox>
+                <Viewbox Width="82" Height="82"><controls:DiceRoller x:Name="OpponentDie2" Width="120" Height="120"/></Viewbox>
+            </StackPanel>
+        </Grid>
+
+        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock x:Name="OutcomeText"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           FontFamily="Georgia"
+                           FontSize="20"
+                           Foreground="#28211A"
+                           MinHeight="30"/>
+                <TextBlock x:Name="HistoryText"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           FontFamily="Georgia"
+                           FontSize="14"
+                           Foreground="#28211A"
+                           Margin="4,4,4,8"/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid Grid.Row="4">
+            <controls:TextImageButton x:Name="RollButton" Text="Roll" Source="/Assets/Icons/Luck.png" Height="52" OnClick="Roll_Click"/>
+            <controls:TextImageButton x:Name="FinishButton" Text="Continue" Source="/Assets/Icons/Forward.png" Height="52" Visibility="Collapsed" OnClick="Finish_Click"/>
+        </Grid>
+    </Grid>
+</UserControl>

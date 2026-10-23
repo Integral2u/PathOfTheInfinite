@@ -8,5 +8,13 @@ namespace PathOfTheInfiniteCore.Interaction
         public int Round { get; set; }
         public BattleResult Result { get; set; } = BattleResult.Unresolved;
         public List<string> Commentary { get; set; } = [];
+        public List<BattleRound> Rounds { get; set; } = [];
     }
+
+    public sealed record BattleRound(
+        int PlayerRoll1,
+        int PlayerRoll2,
+        int EnemyRoll1,
+        int EnemyRoll2,
+        BattleResult Result);
 }

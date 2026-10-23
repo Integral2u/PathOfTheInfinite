@@ -8,6 +8,7 @@ namespace PathOfTheInfiniteCore
     public enum DialogOptions { OK, OK_CANCEL, YES_NO}
     public interface IMainWindow
     {
+        IReadOnlyDictionary<string, List<string>> ImageMap { get; }
         public Task<IMainMenu> SetMainMenu();
         public Task<INewGame> SetNewGame();
         public Task<IStartGame> SetStartGame(SaveGame currentGame);
@@ -18,6 +19,5 @@ namespace PathOfTheInfiniteCore
         public void SetMusicVolume(float volume);
         public void SetEffectsVolume(float volume);
         public Task<bool> ShowDialog(string? title, string message, DialogOptions options);
-        
     }
 }

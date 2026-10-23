@@ -37,7 +37,8 @@ namespace PathOfTheInfiniteCore.Agents
             [ToolDesc("Enemy name.")] string name,
             [ToolDesc("Enemy type, e.g. humanoid, beast, undead.")] string type = "humanoid",
             [ToolDesc("Enemy stamina; omit to scale from progress.")] int? stamina = null,
-            [ToolDesc("Enemy skill; omit to scale from progress.")] int? skill = null)
+            [ToolDesc("Enemy skill; omit to scale from progress.")] int? skill = null,
+            [ToolDesc("Optional monster image name, e.g. Goblin, Wolf, Dragon.")] string? image = null)
             => "ok";
 
         [ToolDesc("Start a dice-based chance game. Types: OutRollChallenger, FirstTo, ReachTarget.")]

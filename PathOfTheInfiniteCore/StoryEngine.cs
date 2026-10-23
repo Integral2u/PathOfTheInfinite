@@ -243,7 +243,7 @@ namespace PathOfTheInfiniteCore
             {
                 Name = action.Enemy.Name,
                 Type = action.Enemy.Type,
-                Image = action.Enemy.Image,
+                Image = ResolveMonsterImage(action.Enemy.Image, action.Enemy.Name, action.Enemy.Type),
                 Skill = action.Enemy.Skill ?? generated.Skill,
                 Stamina = action.Enemy.Stamina ?? generated.Stamina
             };
@@ -252,91 +252,131 @@ namespace PathOfTheInfiniteCore
 
             var state = new BattleState { Enemy = enemy };
             SaveGame.BattleState = state;
-            await GameStateView.ShowBattleAsync(state);
-
-            while (state.Result == BattleResult.Unresolved && state.Round < 20)
-            {
-                ct.ThrowIfCancellationRequested();
-                state.Round++;
-                state.Result = _logic.ProcessBattleTurn(
-                    SaveGame.CharacterSheet,
-                    _logic.Roll(), _logic.Roll(),
-                    enemy,
-                    _logic.Roll(), _logic.Roll(),
-                    useLuck: false);
-
-                var prompt = Phase("BATTLE", $"""
-                    Player: {SaveGame.CharacterSheet.Name}
-                    Enemy: {enemy.Name} ({enemy.Type})
-                    Round: {state.Round}
-                    Result: {DescribeBattle(state.Result, enemy)}
-                    Narrate the exchange in 1-2 sentences.
-                    """);
-                var turn = await InvokeAgentAsync(GetBattleNarrator(false), _battleNarratorBase ??= CreateBase(GetBattleNarrator(false)), prompt, appendToStory: true, ct);
-                if (!string.IsNullOrWhiteSpace(turn.Text)) state.Commentary.Add(turn.Text);
-            }
-
+            var result = await GameStateView.ShowBattleAsync(
+                state,
+                token => ResolveBattleRoundAsync(state, token),
+                ct);
+            state.Result = result;
             SaveGame.BattleState = state;
-            return state.Result switch
+
+            var summary = result switch
             {
                 BattleResult.PlayerWins => $"You defeated {enemy.Name}.",
                 BattleResult.EnemyWins => $"You were slain by {enemy.Name}.",
                 _ => $"The fight with {enemy.Name} ends unresolved."
             };
+            await GameStateView.AppendStoryAsync(summary + " ");
+            return summary;
+        }
+
+        private async Task<BattleRound> ResolveBattleRoundAsync(BattleState state, CancellationToken ct)
+        {
+            if (state.Enemy is null)
+                throw new InvalidOperationException("Battle has no enemy.");
+
+            state.Round++;
+            var playerRoll1 = _logic.Roll();
+            var playerRoll2 = _logic.Roll();
+            var enemyRoll1 = _logic.Roll();
+            var enemyRoll2 = _logic.Roll();
+            state.Result = _logic.ProcessBattleTurn(
+                SaveGame.CharacterSheet,
+                playerRoll1,
+                playerRoll2,
+                state.Enemy,
+                enemyRoll1,
+                enemyRoll2,
+                useLuck: false);
+
+            if (state.Round >= 20 && state.Result == BattleResult.Unresolved)
+                state.Result = BattleResult.Ended;
+
+            var round = new BattleRound(playerRoll1, playerRoll2, enemyRoll1, enemyRoll2, state.Result);
+            state.Rounds.Add(round);
+
+            var prompt = Phase("BATTLE", $"""
+                Player: {SaveGame.CharacterSheet.Name}
+                Enemy: {state.Enemy.Name} ({state.Enemy.Type})
+                Round: {state.Round}
+                Player rolls: {playerRoll1}, {playerRoll2}
+                Enemy rolls: {enemyRoll1}, {enemyRoll2}
+                Result: {DescribeBattle(state.Result, state.Enemy)}
+                Narrate the exchange in 1-2 sentences.
+                """);
+            var turn = await InvokeAgentAsync(
+                GetBattleNarrator(false),
+                _battleNarratorBase ??= CreateBase(GetBattleNarrator(false)),
+                prompt,
+                appendToStory: false,
+                ct);
+
+            state.Commentary.Add(string.IsNullOrWhiteSpace(turn.Text)
+                ? DescribeBattle(state.Result, state.Enemy)
+                : turn.Text);
+            return round;
         }
 
         private async Task<string> RunChanceAsync(ChanceAction action, CancellationToken ct)
         {
             SaveGame.CurrentState = InteractionState.CHANCE;
-            var game = action.Game;
-            var state = new ChanceState { Game = game };
+            var state = new ChanceState { Game = action.Game };
             SaveGame.ChanceState = state;
-            await GameStateView.ShowChanceAsync(state);
-
-            var wins = 0;
-            var score = 0;
-            var rolls = 0;
-            while (rolls < game.MaxRolls && wins < game.Target)
-            {
-                ct.ThrowIfCancellationRequested();
-                rolls++;
-                var d1 = _logic.Roll(game.DiceSides);
-                var d2 = _logic.Roll(game.DiceSides);
-                var playerTotal = d1 + d2 + GetStatValue(SaveGame.CharacterSheet, game.PlayerStat);
-                int? opponentTotal = null;
-                int[]? opponentDice = null;
-
-                if (!string.IsNullOrWhiteSpace(game.OpponentName))
-                {
-                    var e1 = _logic.Roll(game.DiceSides);
-                    var e2 = _logic.Roll(game.DiceSides);
-                    opponentDice = [e1, e2];
-                    opponentTotal = e1 + e2 + game.OpponentBonus;
-                    if (playerTotal > opponentTotal) wins++;
-                }
-                else
-                {
-                    score += playerTotal;
-                }
-
-                state.Rolls.Add(new ChanceRoll(
-                    [d1, d2],
-                    opponentDice,
-                    playerTotal,
-                    opponentTotal,
-                    opponentTotal is null ? $"score {score}" : playerTotal > opponentTotal ? "win" : "lose"));
-
-                if (game.Type == ChanceGameType.ReachTarget && score >= game.Target) break;
-            }
-
-            state.Success = game.Type == ChanceGameType.ReachTarget ? score >= game.Target : wins >= game.Target;
+            var success = await GameStateView.ShowChanceAsync(
+                state,
+                token => ResolveChanceRollAsync(state, token),
+                ct);
+            state.Success = success;
             SaveGame.ChanceState = state;
 
-            var result = state.Success == true
-                ? $"You win the {game.Type} contest."
-                : $"You lose the {game.Type} contest.";
+            var result = success
+                ? $"You win the {state.Game.Type} contest."
+                : $"You lose the {state.Game.Type} contest.";
             await GameStateView.AppendStoryAsync(result + " ");
             return result;
+        }
+
+        private Task<ChanceRoll> ResolveChanceRollAsync(ChanceState state, CancellationToken ct)
+        {
+            var game = state.Game;
+            var playerDie1 = _logic.Roll(game.DiceSides);
+            var playerDie2 = _logic.Roll(game.DiceSides);
+            var playerTotal = playerDie1 + playerDie2 + GetStatValue(SaveGame.CharacterSheet, game.PlayerStat);
+
+            int? opponentTotal = null;
+            int[]? opponentDice = null;
+            if (!string.IsNullOrWhiteSpace(game.OpponentName))
+            {
+                var opponentDie1 = _logic.Roll(game.DiceSides);
+                var opponentDie2 = _logic.Roll(game.DiceSides);
+                opponentDice = [opponentDie1, opponentDie2];
+                opponentTotal = opponentDie1 + opponentDie2 + game.OpponentBonus;
+            }
+
+            var roll = new ChanceRoll(
+                [playerDie1, playerDie2],
+                opponentDice,
+                playerTotal,
+                opponentTotal,
+                opponentTotal is null
+                    ? $"score {state.Rolls.Where(r => r.OpponentTotal is null).Sum(r => r.PlayerTotal) + playerTotal}"
+                    : playerTotal > opponentTotal ? "win" : "lose");
+
+            state.Rolls.Add(roll);
+
+            var wins = state.Rolls.Count(r => r.OpponentTotal is not null && r.PlayerTotal > r.OpponentTotal);
+            var score = state.Rolls.Where(r => r.OpponentTotal is null).Sum(r => r.PlayerTotal);
+            if (game.Type == ChanceGameType.ReachTarget)
+            {
+                if (score >= game.Target) state.Success = true;
+                else if (state.Rolls.Count >= game.MaxRolls) state.Success = false;
+            }
+            else
+            {
+                if (wins >= game.Target) state.Success = true;
+                else if (state.Rolls.Count >= game.MaxRolls) state.Success = false;
+            }
+
+            return Task.FromResult(roll);
         }
 
         private async Task<string> RunShopAsync(ShopAction action, CancellationToken ct)
@@ -354,10 +394,64 @@ namespace PathOfTheInfiniteCore
 
             var state = new ShopState { Name = action.Shop.Name, Stock = stock };
             SaveGame.ShopState = state;
-            await GameStateView.ShowShopAsync(state);
+            await GameStateView.ShowShopAsync(
+                state,
+                item => BuyItemAsync(state, item),
+                item => SellItemAsync(state, item),
+                ct);
+
             var result = $"You leave {state.Name}.";
             await GameStateView.AppendStoryAsync(result + " ");
             return result;
+        }
+
+        private Task BuyItemAsync(ShopState state, InventoryItem item)
+        {
+            var sheet = SaveGame.CharacterSheet;
+            if (!state.Stock.Contains(item) || sheet.Gold < item.Cost)
+                return Task.CompletedTask;
+
+            sheet.Gold -= item.Cost;
+            sheet.Inventory.Add(item.Clone());
+            state.Purchases.Add(item.Name);
+            state.Stock.Remove(item);
+            return Task.CompletedTask;
+        }
+
+        private Task SellItemAsync(ShopState state, InventoryItem item)
+        {
+            var sheet = SaveGame.CharacterSheet;
+            var owned = sheet.Inventory.FirstOrDefault(i =>
+                ReferenceEquals(i, item) || i.Name.Equals(item.Name, StringComparison.InvariantCultureIgnoreCase));
+            if (owned is null)
+                return Task.CompletedTask;
+
+            sheet.Inventory.Remove(owned);
+            var price = Math.Max(1, item.Cost / 2);
+            sheet.Gold += price;
+            state.Purchases.Add($"Sold {item.Name} for {price}g");
+            return Task.CompletedTask;
+        }
+
+        private string? ResolveMonsterImage(string? requested, string name, string type)
+        {
+            if (!string.IsNullOrWhiteSpace(requested) && System.IO.File.Exists(requested))
+                return requested;
+
+            var map = Interface.ImageMap;
+            if (map.Count == 0) return null;
+
+            foreach (var candidate in new[] { requested, name, type })
+            {
+                if (string.IsNullOrWhiteSpace(candidate)) continue;
+                var key = map.Keys.FirstOrDefault(k =>
+                    k.Equals(candidate, StringComparison.InvariantCultureIgnoreCase) ||
+                    k.Contains(candidate, StringComparison.InvariantCultureIgnoreCase));
+                if (key is not null)
+                    return map[key].FirstOrDefault();
+            }
+
+            return null;
         }
 
         private async Task<string> RunEndAsync(EndAction action, CancellationToken ct)
@@ -414,7 +508,8 @@ namespace PathOfTheInfiniteCore
                 ReadString(args, "name") ?? "Unknown Foe",
                 ReadString(args, "type") ?? "humanoid",
                 ReadInt(args, "stamina"),
-                ReadInt(args, "skill"));
+                ReadInt(args, "skill"),
+                ReadString(args, "image"));
             return await RunBattleAsync(new BattleAction(enemy), ct);
         }
 
