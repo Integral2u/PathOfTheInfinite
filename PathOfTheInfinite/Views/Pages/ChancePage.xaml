@@ -36,20 +36,16 @@
                    Foreground="#28211A"
                    Margin="0,0,0,8"/>
 
-        <Grid Grid.Row="2" Margin="0,4,0,4">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-            <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Center">
-                <Viewbox Width="82" Height="82"><controls:DiceRoller x:Name="PlayerDie1" Width="120" Height="120"/></Viewbox>
-                <Viewbox Width="82" Height="82"><controls:DiceRoller x:Name="PlayerDie2" Width="120" Height="120"/></Viewbox>
+        <StackPanel Grid.Row="2" Margin="0,4,0,4">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                <Viewbox Width="150" Height="150"><controls:DiceRoller x:Name="PlayerDie1" Width="120" Height="120"/></Viewbox>
+                <Viewbox Width="150" Height="150"><controls:DiceRoller x:Name="PlayerDie2" Width="120" Height="120"/></Viewbox>
             </StackPanel>
-            <StackPanel x:Name="OpponentPanel" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed">
-                <Viewbox Width="82" Height="82"><controls:DiceRoller x:Name="OpponentDie1" Width="120" Height="120"/></Viewbox>
-                <Viewbox Width="82" Height="82"><controls:DiceRoller x:Name="OpponentDie2" Width="120" Height="120"/></Viewbox>
+            <StackPanel x:Name="OpponentPanel" Orientation="Horizontal" HorizontalAlignment="Center" Visibility="Collapsed" Margin="0,4,0,0">
+                <Viewbox Width="100" Height="100"><controls:DiceRoller x:Name="OpponentDie1" Width="120" Height="120"/></Viewbox>
+                <Viewbox Width="100" Height="100"><controls:DiceRoller x:Name="OpponentDie2" Width="120" Height="120"/></Viewbox>
             </StackPanel>
-        </Grid>
+        </StackPanel>
 
         <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
             <StackPanel>

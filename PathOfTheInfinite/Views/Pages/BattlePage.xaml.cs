@@ -5,6 +5,7 @@ using PathOfTheInfiniteCore.World;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace PathOfTheInfinite.Views.Pages
@@ -13,10 +14,12 @@ namespace PathOfTheInfinite.Views.Pages
     {
         private readonly SaveGame _game;
         private readonly BattleState _state;
-        private readonly Func<CancellationToken, Task<BattleRound>> _resolveRound;
+        private readonly Func<bool, CancellationToken, Task<BattleRound>> _resolveRound;
         private readonly TaskCompletionSource<BattleResult> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private ImageSource? _standingImage;
+        private ImageSource? _attackImage;
 
-        public BattlePage(SaveGame game, BattleState state, Func<CancellationToken, Task<BattleRound>> resolveRound)
+        public BattlePage(SaveGame game, BattleState state, Func<bool, CancellationToken, Task<BattleRound>> resolveRound)
         {
             _game = game;
             _state = state;
@@ -31,8 +34,11 @@ namespace PathOfTheInfinite.Views.Pages
         private void LoadImages()
         {
             var images = CharacterImageSetHelpers.GetImageSet(_game.CharacterSheet);
-            if (images.TryGetValue(CharacterImageSetViews.Attack, out var playerImage))
-                PlayerImage.Source = playerImage;
+            if (images.TryGetValue(CharacterImageSetViews.Front, out var standing))
+                _standingImage = standing;
+            if (images.TryGetValue(CharacterImageSetViews.Attack, out var attack))
+                _attackImage = attack;
+            PlayerImage.Source = _standingImage;
 
             if (_state.Enemy is not null && !string.IsNullOrWhiteSpace(_state.Enemy.Image) && File.Exists(_state.Enemy.Image))
                 EnemyImage.Source = new BitmapImage(new Uri(_state.Enemy.Image, UriKind.Absolute));
@@ -53,22 +59,49 @@ namespace PathOfTheInfinite.Views.Pages
             CommentaryText.Text = _state.Commentary.LastOrDefault() ?? string.Empty;
             var finished = _state.Result != BattleResult.Unresolved;
             AttackButton.Visibility = finished ? Visibility.Collapsed : Visibility.Visible;
+            AttackLuckButton.Visibility = finished ? Visibility.Collapsed : Visibility.Visible;
             FinishButton.Visibility = finished ? Visibility.Visible : Visibility.Collapsed;
+
+            AttackLuckButton.IsEnabled = sheet.Luck > 0;
+            ResultText.Text = _state.Result switch
+            {
+                BattleResult.PlayerWins => "Victory",
+                BattleResult.EnemyWins => "Defeat",
+                BattleResult.Ended => "The fight ends",
+                _ => string.Empty
+            };
+            ResultText.Foreground = new SolidColorBrush(_state.Result switch
+            {
+                BattleResult.PlayerWins => Color.FromRgb(0x2F, 0x6B, 0x3A),
+                BattleResult.EnemyWins => Color.FromRgb(0x8B, 0x2E, 0x2E),
+                _ => Color.FromRgb(0x28, 0x21, 0x1A)
+            });
         }
 
-        private async void Attack_Click(object sender, EventArgs e)
+        private async void Attack_Click(object sender, EventArgs e) => await AttackAsync(useLuck: false);
+
+        private async void AttackLuck_Click(object sender, EventArgs e) => await AttackAsync(useLuck: true);
+
+        private async Task AttackAsync(bool useLuck)
         {
             AttackButton.IsEnabled = false;
+            AttackLuckButton.IsEnabled = false;
+            PlayerImage.Source = _attackImage;
+
             try
             {
-                var round = await _resolveRound(CancellationToken.None);
+                var round = await _resolveRound(useLuck, CancellationToken.None);
                 await RollDiceAsync(round);
                 UpdateView();
             }
             finally
             {
+                PlayerImage.Source = _standingImage;
                 if (_state.Result == BattleResult.Unresolved)
+                {
                     AttackButton.IsEnabled = true;
+                    AttackLuckButton.IsEnabled = _game.CharacterSheet.Luck > 0;
+                }
             }
         }
 
@@ -78,11 +111,16 @@ namespace PathOfTheInfinite.Views.Pages
             _completion.TrySetResult(_state.Result);
         }
 
-        private Task RollDiceAsync(BattleRound round) => Task.WhenAll(
-            RollTo(PlayerDie1, round.PlayerRoll1),
-            RollTo(PlayerDie2, round.PlayerRoll2),
-            RollTo(EnemyDie1, round.EnemyRoll1),
-            RollTo(EnemyDie2, round.EnemyRoll2));
+        private async Task RollDiceAsync(BattleRound round)
+        {
+            await Task.WhenAll(
+                RollTo(PlayerDie1, round.PlayerRoll1),
+                RollTo(PlayerDie2, round.PlayerRoll2));
+
+            await Task.WhenAll(
+                RollTo(EnemyDie1, round.EnemyRoll1),
+                RollTo(EnemyDie2, round.EnemyRoll2));
+        }
 
         private static Task RollTo(DiceRoller die, int value)
         {

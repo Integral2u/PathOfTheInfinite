@@ -314,7 +314,7 @@ namespace PathOfTheInfiniteCore
                     Narrate the outcome in 1-2 sentences.
                     """);
                 var narration = await InvokeAgentAsync(session, baseSnapshot, narratePrompt, appendToStory: true, ct);
-                return string.IsNullOrWhiteSpace(narration.Text) ? summary : narration.Text;
+                return string.IsNullOrWhiteSpace(narration.Text) ? summary : $"{summary}\n{narration.Text}";
             }
 
             return string.IsNullOrWhiteSpace(turn.Text) ? "The action resolves." : turn.Text;
@@ -339,7 +339,7 @@ namespace PathOfTheInfiniteCore
             SaveGame.BattleState = state;
             var result = await GameStateView.ShowBattleAsync(
                 state,
-                token => ResolveBattleRoundAsync(state, token),
+                (useLuck, token) => ResolveBattleRoundAsync(state, useLuck, token),
                 ct);
             state.Result = result;
             SaveGame.BattleState = state;
@@ -364,7 +364,7 @@ namespace PathOfTheInfiniteCore
             };
         }
 
-        private async Task<BattleRound> ResolveBattleRoundAsync(BattleState state, CancellationToken ct)
+        private async Task<BattleRound> ResolveBattleRoundAsync(BattleState state, bool useLuck, CancellationToken ct)
         {
             if (state.Enemy is null)
                 throw new InvalidOperationException("Battle has no enemy.");
@@ -381,7 +381,7 @@ namespace PathOfTheInfiniteCore
                 state.Enemy,
                 enemyRoll1,
                 enemyRoll2,
-                useLuck: false);
+                useLuck);
 
             if (state.Round >= 20 && state.Result == BattleResult.Unresolved)
                 state.Result = BattleResult.Ended;

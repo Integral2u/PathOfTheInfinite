@@ -13,12 +13,13 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <TextBlock HorizontalAlignment="Center"
-                   Text="Character"
-                   Foreground="#28211A"
-                   FontFamily="Georgia"
-                   FontSize="30"
-                   Margin="0,0,0,6"/>
+        <Border BorderBrush="#28211A" BorderThickness="0,0,0,1" Padding="0,0,0,4" Margin="0,0,0,6">
+            <TextBlock HorizontalAlignment="Center"
+                       Text="Character"
+                       Foreground="#28211A"
+                       FontFamily="Georgia"
+                       FontSize="30"/>
+        </Border>
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
@@ -26,7 +27,7 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Image x:Name="CharacterImage" Width="170" Height="230" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Top"/>
+            <ContentControl x:Name="CharacterImageHost" Width="170" Height="230" HorizontalAlignment="Center" VerticalAlignment="Top"/>
 
             <StackPanel Grid.Column="1" Margin="8,0,0,0">
                 <TextBlock x:Name="NameText" FontFamily="Georgia" FontSize="26" Foreground="#28211A"/>

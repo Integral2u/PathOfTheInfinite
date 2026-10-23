@@ -1,6 +1,7 @@
 using PathOfTheInfinite.Controls;
 using PathOfTheInfiniteCore;
 using PathOfTheInfiniteCore.Interaction;
+using PathOfTheInfiniteCore.World;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -41,9 +42,8 @@ namespace PathOfTheInfinite.Views.Pages
                 ChanceGameType.ReachTarget => $"Reach {game.Target} total within {game.MaxRolls} rolls using {game.PlayerStat}.",
                 _ => string.Empty
             };
-            DetailsText.Text = kind + "\n" + details;
-            if (!string.IsNullOrWhiteSpace(game.PlayerStat))
-                DetailsText.Text += $"\nYour {game.PlayerStat}: {_game.CharacterSheet.GetStat(game.PlayerStat)}";
+            var statValue = StatValue(_game.CharacterSheet, game.PlayerStat);
+            DetailsText.Text = kind + "\n" + details + $"\nYour {game.PlayerStat}: {statValue}";
 
             OutcomeText.Text = _state.Success switch
             {
@@ -52,8 +52,20 @@ namespace PathOfTheInfinite.Views.Pages
                 _ => string.Empty
             };
 
-            HistoryText.Text = string.Join("\n", _state.Rolls.Select((r, i) =>
-                $"Roll {i + 1}: {r.PlayerTotal}" + (r.OpponentTotal is null ? string.Empty : $" vs {r.OpponentTotal} ({r.Outcome})")));
+            var history = new List<string>();
+            var cumulative = 0;
+            for (var i = 0; i < _state.Rolls.Count; i++)
+            {
+                var roll = _state.Rolls[i];
+                cumulative += roll.PlayerTotal;
+                var dice = roll.PlayerDice is { Length: >= 2 } ? $"{roll.PlayerDice[0]} + {roll.PlayerDice[1]}" : "?";
+                var line = $"Roll {i + 1}: {dice} + {game.PlayerStat} {statValue} = {roll.PlayerTotal}";
+                line += roll.OpponentTotal is null
+                    ? $"   [total {cumulative}]"
+                    : $"  vs {roll.OpponentTotal} ({roll.Outcome})";
+                history.Add(line);
+            }
+            HistoryText.Text = string.Join("\n", history);
 
             var finished = _state.Success.HasValue;
             RollButton.Visibility = finished ? Visibility.Collapsed : Visibility.Visible;
@@ -114,6 +126,15 @@ namespace PathOfTheInfinite.Views.Pages
             ChanceGameType.FirstTo => "First To",
             ChanceGameType.ReachTarget => "Reach Target",
             _ => type.ToString()
+        };
+
+        private static int StatValue(CharacterSheet sheet, string stat) => stat.ToLowerInvariant() switch
+        {
+            "health" => sheet.Health,
+            "skill" => sheet.Skill,
+            "stamina" => sheet.Stamina,
+            "luck" => sheet.Luck,
+            _ => sheet.GetStat(stat)
         };
     }
 }

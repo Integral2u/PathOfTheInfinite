@@ -16,8 +16,12 @@ namespace PathOfTheInfinite.Views.Pages
             ClassText.Text = $"{CharacterHelper.ArchetypeName(sheet.Class)}  -  Book {StoryHelpers.IntToRoman(sheet.Level + 1)}";
 
             var images = CharacterImageSetHelpers.GetImageSet(sheet);
-            if (images.TryGetValue(CharacterImageSetViews.Profile, out var image))
-                CharacterImage.Source = image;
+            if (images.Count > 0)
+            {
+                var slides = new SlideShow { Width = 170, Height = 230 };
+                slides.Images.AddRange(images.Values);
+                CharacterImageHost.Content = slides;
+            }
 
             HealthText.Text = StatLine("Health", sheet.Health, sheet.BaseHealth);
             StaminaText.Text = StatLine("Stamina", sheet.Stamina, sheet.BaseStamina);

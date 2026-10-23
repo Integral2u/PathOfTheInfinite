@@ -70,6 +70,8 @@ namespace PathOfTheInfiniteCore.Interaction
         public static bool UseItem(CharacterSheet sheet, InventoryItem item)
         {
             if (item.Buffs is not { Length: > 0 }) return false;
+            if (sheet.ActiveBuffs.Any(buff => buff.Source.Equals(item.Name, StringComparison.InvariantCultureIgnoreCase)))
+                return false;
 
             foreach (var buff in item.Buffs)
                 sheet.ApplyBuff(item.Name, buff.Name, buff.BuffStatAmount, buff.BuffStatTurns);

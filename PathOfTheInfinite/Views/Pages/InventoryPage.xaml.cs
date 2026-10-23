@@ -45,10 +45,15 @@ namespace PathOfTheInfinite.Views.Pages
                 var buffText = item.Buffs is { Length: > 0 }
                     ? "  " + string.Join(", ", item.Buffs.Select(b => $"+{b.BuffStatAmount} {b.Name} ({b.BuffStatTurns} turns)"))
                     : string.Empty;
+                var active = _game.CharacterSheet.ActiveBuffs.FirstOrDefault(buff =>
+                    buff.Source.Equals(item.Name, StringComparison.InvariantCultureIgnoreCase));
+                var activeText = active is null
+                    ? string.Empty
+                    : $"  [In use: {active.TurnsRemaining} turn{(active.TurnsRemaining == 1 ? string.Empty : "s")} left]";
 
                 var info = new TextBlock
                 {
-                    Text = item.Name + buffText,
+                    Text = item.Name + buffText + activeText,
                     TextWrapping = TextWrapping.Wrap,
                     FontFamily = new FontFamily("Georgia"),
                     FontSize = 16,
@@ -61,7 +66,13 @@ namespace PathOfTheInfinite.Views.Pages
 
                 if (item.Buffs is { Length: > 0 })
                 {
-                    var use = new SmallSimpleButton { Text = "Use", Width = 87, Height = 54 };
+                    var use = new SmallSimpleButton
+                    {
+                        Text = active is null ? "Use" : "In Use",
+                        Width = 87,
+                        Height = 54,
+                        IsEnabled = active is null
+                    };
                     use.OnClick += (_, _) =>
                     {
                         if (GameLogic.UseItem(_game.CharacterSheet, item))

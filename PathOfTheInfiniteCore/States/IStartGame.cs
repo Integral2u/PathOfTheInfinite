@@ -21,7 +21,7 @@ namespace PathOfTheInfiniteCore.States
         Task BeginStoryPageAsync();
         Task AppendStoryAsync(string token);
         Task ShowChoicesAsync(ChoiceState state);
-        Task<BattleResult> ShowBattleAsync(BattleState state, Func<CancellationToken, Task<BattleRound>> resolveRound, CancellationToken ct = default);
+        Task<BattleResult> ShowBattleAsync(BattleState state, Func<bool, CancellationToken, Task<BattleRound>> resolveRound, CancellationToken ct = default);
         Task ShowShopAsync(ShopState state, Func<InventoryItem, Task> buy, Func<InventoryItem, Task> sell, CancellationToken ct = default);
         Task<bool> ShowChanceAsync(ChanceState state, Func<CancellationToken, Task<ChanceRoll>> roll, CancellationToken ct = default);
     }

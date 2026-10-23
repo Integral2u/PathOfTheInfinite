@@ -239,7 +239,7 @@ namespace PathOfTheInfinite.States
             await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
         }
 
-        public async Task<BattleResult> ShowBattleAsync(BattleState state, Func<CancellationToken, Task<BattleRound>> resolveRound, CancellationToken ct = default)
+        public async Task<BattleResult> ShowBattleAsync(BattleState state, Func<bool, CancellationToken, Task<BattleRound>> resolveRound, CancellationToken ct = default)
         {
             var page = await Application.Current.Dispatcher.InvokeAsync(() => new BattlePage(CurrentGame, state, resolveRound));
             CurrentInteractionControl = page;

@@ -30,13 +30,13 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0" Margin="4" VerticalAlignment="Top">
-                <Image x:Name="PlayerImage" Height="210" Stretch="Uniform" Opacity="0.5" HorizontalAlignment="Center"/>
+                <Image x:Name="PlayerImage" Height="190" Stretch="Uniform" Opacity="0.5" HorizontalAlignment="Center"/>
                 <TextBlock x:Name="PlayerName" HorizontalAlignment="Center" FontFamily="Georgia" FontSize="20" Foreground="#28211A" Margin="0,4,0,2"/>
                 <TextBlock x:Name="PlayerStats" HorizontalAlignment="Center" TextAlignment="Center" FontFamily="Georgia" FontSize="14" Foreground="#28211A"/>
             </StackPanel>
 
             <StackPanel Grid.Column="1" Margin="4" VerticalAlignment="Top">
-                <Image x:Name="EnemyImage" Height="210" Stretch="Uniform" Opacity="0.5" HorizontalAlignment="Center"/>
+                <Image x:Name="EnemyImage" Height="190" Stretch="Uniform" Opacity="0.5" HorizontalAlignment="Center"/>
                 <TextBlock x:Name="EnemyName" HorizontalAlignment="Center" FontFamily="Georgia" FontSize="20" Foreground="#28211A" Margin="0,4,0,2"/>
                 <TextBlock x:Name="EnemyStats" HorizontalAlignment="Center" TextAlignment="Center" FontFamily="Georgia" FontSize="14" Foreground="#28211A"/>
             </StackPanel>
@@ -67,9 +67,26 @@
                    MinHeight="44"
                    Margin="4,0,4,8"/>
 
-        <Grid Grid.Row="4">
-            <controls:TextImageButton x:Name="AttackButton" Text="Attack" Source="/Assets/Icons/Monsters.png" Height="52" OnClick="Attack_Click"/>
-            <controls:TextImageButton x:Name="FinishButton" Text="Continue" Source="/Assets/Icons/Forward.png" Height="52" Visibility="Collapsed" OnClick="Finish_Click"/>
-        </Grid>
+        <StackPanel Grid.Row="4">
+            <TextBlock x:Name="ResultText"
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center"
+                       FontFamily="Georgia"
+                       FontSize="22"
+                       FontWeight="Bold"
+                       Foreground="#28211A"
+                       MinHeight="26"/>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <controls:TextImageButton x:Name="AttackButton" Text="Attack" Source="/Assets/Icons/Monsters.png" Height="52" OnClick="Attack_Click"/>
+                <controls:TextImageButton x:Name="AttackLuckButton" Grid.Column="1" Text="Attack with Luck" Source="/Assets/Icons/Luck.png" Height="52" OnClick="AttackLuck_Click"/>
+            </Grid>
+
+            <controls:TextImageButton x:Name="FinishButton" Text="Continue" Source="/Assets/Icons/Forward.png" Height="52" Margin="0,4,0,0" Visibility="Collapsed" OnClick="Finish_Click"/>
+        </StackPanel>
     </Grid>
 </UserControl>

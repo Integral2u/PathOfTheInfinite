@@ -9,7 +9,6 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -28,15 +27,7 @@
                    Foreground="#28211A"
                    Margin="0,0,0,4"/>
 
-        <TextBlock Grid.Row="2"
-                   HorizontalAlignment="Center"
-                   Text="Use buff items here"
-                   FontFamily="Georgia"
-                   FontSize="13"
-                   Foreground="#6B5B45"
-                   Margin="0,0,0,8"/>
-
-        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
             <StackPanel x:Name="ItemsPanel"/>
         </ScrollViewer>
     </Grid>

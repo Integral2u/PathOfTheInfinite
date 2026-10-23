@@ -122,7 +122,11 @@ namespace PathOfTheInfiniteCore
                 yield break;
             }
 
-            var prose = ProseFor(phase);
+            var prose = phase == "NARRATE"
+                ? userInput.Contains("failure", StringComparison.OrdinalIgnoreCase)
+                    ? "The attempt fails. The way is still blocked."
+                    : "The attempt succeeds. The way opens."
+                : ProseFor(phase);
             foreach (var entry in StreamText(prose))
                 yield return entry;
 
@@ -204,6 +208,17 @@ namespace PathOfTheInfiniteCore
                     return true;
 
                 case "RESOLVE":
+                    if (input.Contains("Sneak past", StringComparison.OrdinalIgnoreCase))
+                    {
+                        toolName = "request_check";
+                        arguments = new JsonObject
+                        {
+                            ["stat"] = "Skill",
+                            ["difficulty"] = 15
+                        };
+                        return true;
+                    }
+
                     _resolveCount++;
                     if (_resolveCount % 2 == 1)
                         return false;
@@ -229,6 +244,14 @@ namespace PathOfTheInfiniteCore
                         return true;
                     }
 
+                    var resultStart = input.IndexOf("Result:", StringComparison.OrdinalIgnoreCase);
+                    var resultEnd = input.IndexOf("Turn context:", StringComparison.OrdinalIgnoreCase);
+                    var resultText = resultStart >= 0 && resultEnd > resultStart
+                        ? input[(resultStart + "Result:".Length)..resultEnd]
+                        : input;
+                    var sneakResolved = input.Contains("Player chose: Sneak past", StringComparison.OrdinalIgnoreCase)
+                        && resultText.Contains("success", StringComparison.OrdinalIgnoreCase);
+
                     toolName = "relay_summary";
                     arguments = new JsonObject
                     {
@@ -236,7 +259,7 @@ namespace PathOfTheInfiniteCore
                             ? "The traveller finished at the market and moved on."
                             : "The traveller pressed onward.",
                         ["gold"] = 5,
-                        ["encounterResolved"] = input.Contains("Player chose: Sneak past", StringComparison.OrdinalIgnoreCase)
+                        ["encounterResolved"] = sneakResolved
                     };
                     return true;
 
