@@ -14,7 +14,6 @@ namespace PathOfTheInfiniteCore
         private readonly List<ChatMessage> _history = [];
         private int _turn;
         private int _resolveCount;
-        private int _consequenceCount;
 
         public DesignModeChatSession(AgentTypes agentWriter, StoryEngine storyEngine)
         {
@@ -104,7 +103,7 @@ namespace PathOfTheInfiniteCore
             _turn++;
 
             var phase = ReadPhase(userInput);
-            if (TryBuildToolCall(phase, out var toolName, out var arguments))
+            if (TryBuildToolCall(phase, userInput, out var toolName, out var arguments))
             {
                 foreach (var entry in StreamText(NarrationFor(phase)))
                     yield return entry;
@@ -174,7 +173,7 @@ namespace PathOfTheInfiniteCore
             _ => "The scene shifts, and the next choice waits."
         };
 
-        private bool TryBuildToolCall(string phase, out string toolName, out JsonObject arguments)
+        private bool TryBuildToolCall(string phase, string input, out string toolName, out JsonObject arguments)
         {
             toolName = string.Empty;
             arguments = [];
@@ -200,7 +199,7 @@ namespace PathOfTheInfiniteCore
                         ["ids"] = new JsonArray("approach", "sneak", "chest", "market"),
                         ["labels"] = new JsonArray("Approach the figure", "Sneak past", "Open the chest", "Visit the market"),
                         ["actionTypes"] = new JsonArray("story", "check", "story", "shop"),
-                        ["details"] = new JsonArray("", "Stealth|9", "", "Market|Rope:10;Magic Key:25;Potion of Grace:20")
+                        ["details"] = new JsonArray("", "Stealth|9", "", "Market|Rope:10;Magic Key:25;Potion of Grace:20;Torch:8;Lantern:20;Map Fragment:0")
                     };
                     return true;
 
@@ -217,8 +216,18 @@ namespace PathOfTheInfiniteCore
                     return true;
 
                 case "CONSEQUENCE":
-                    _consequenceCount++;
-                    if (_consequenceCount % 3 == 1)
+                    var resultStart = input.IndexOf("Result:", StringComparison.OrdinalIgnoreCase);
+                    var resultEnd = input.IndexOf("Turn context:", StringComparison.OrdinalIgnoreCase);
+                    var resultText = resultStart >= 0 && resultEnd > resultStart
+                        ? input[(resultStart + "Result:".Length)..resultEnd]
+                        : input;
+
+                    var resolved = resultText.Contains("defeated", StringComparison.OrdinalIgnoreCase)
+                        || resultText.Contains("slain", StringComparison.OrdinalIgnoreCase)
+                        || resultText.Contains("contest", StringComparison.OrdinalIgnoreCase)
+                        || resultText.Contains("You leave", StringComparison.OrdinalIgnoreCase);
+
+                    if (!resolved && input.Contains("Player chose: Open the chest", StringComparison.OrdinalIgnoreCase))
                     {
                         toolName = "begin_combat";
                         arguments = new JsonObject
@@ -226,10 +235,11 @@ namespace PathOfTheInfiniteCore
                             ["name"] = "Mimic",
                             ["type"] = "aberration",
                             ["stamina"] = 10,
-                            ["skill"] = 4
+                            ["skill"] = 4,
+                            ["image"] = "Mimic"
                         };
                     }
-                    else if (_consequenceCount % 3 == 2)
+                    else if (!resolved && input.Contains("Player chose: Sneak past", StringComparison.OrdinalIgnoreCase))
                     {
                         toolName = "start_chance";
                         arguments = new JsonObject
@@ -247,8 +257,9 @@ namespace PathOfTheInfiniteCore
                         toolName = "relay_summary";
                         arguments = new JsonObject
                         {
-                            ["summary"] = "The traveller survived the trap and found a way onward.",
-                            ["grantedItems"] = new JsonArray("Silver Key"),
+                            ["summary"] = input.Contains("Player chose: Visit the market", StringComparison.OrdinalIgnoreCase)
+                                ? "The traveller finished at the market and moved on."
+                                : "The traveller pressed onward.",
                             ["gold"] = 5
                         };
                     }

@@ -34,6 +34,7 @@ namespace PathOfTheInfiniteCore
         private string _lastScene = string.Empty;
         private string _lastResult = string.Empty;
         private string _turnContext = string.Empty;
+        private bool _adventureEnded;
 
         private static readonly Func<string, JsonObject, CancellationToken, Task<ToolRequestResult>> ReturnToCaller =
             static (_, _, _) => Task.FromResult(ToolRequestResult.ReturnToCaller());
@@ -181,6 +182,7 @@ namespace PathOfTheInfiniteCore
 
         private async Task HandleChoiceAsync(ChoiceOption choice, CancellationToken ct)
         {
+            _adventureEnded = false;
             var storyAction = choice.ActionType is ActionType.Story or ActionType.Check or ActionType.End;
             if (storyAction)
                 await GameStateView.BeginStoryPageAsync();
@@ -192,6 +194,13 @@ namespace PathOfTheInfiniteCore
             {
                 var ending = "Your stamina is spent. The adventure ends here.";
                 SaveGame.Story.AddBeat(ending);
+                SaveGame.StorySegments.Add(new StorySegment
+                {
+                    Text = ending,
+                    Kind = "epilogue",
+                    Turn = SaveGame.Turn,
+                    Book = SaveGame.CharacterSheet.Level + 1
+                });
                 await GameStateView.AppendStoryAsync(ending + " ");
                 await FinishAsync(ending, ct);
                 return;
@@ -225,6 +234,22 @@ namespace PathOfTheInfiniteCore
             var relay = await RunConsequenceLoopAsync(choice, result, ct);
             _lastResult = relay;
             SaveGame.Story.AddBeat(relay);
+
+            if (_adventureEnded)
+            {
+                _adventureEnded = false;
+                SaveGame.StorySegments.Add(new StorySegment
+                {
+                    Text = relay,
+                    Kind = "epilogue",
+                    Turn = SaveGame.Turn,
+                    Book = SaveGame.CharacterSheet.Level + 1
+                });
+                SaveGame.CharacterSheet.TickBuffs();
+                await FinishAsync(relay, ct);
+                return;
+            }
+
             SaveGame.CharacterSheet.TickBuffs();
             SaveGame.Save(SaveGame.AutoSaveFile, out _);
 
@@ -499,9 +524,53 @@ namespace PathOfTheInfiniteCore
 
         private Task FinishAsync(string result, CancellationToken ct)
         {
-            SaveGame.CurrentState = InteractionState.GENERATING;
+            ArchiveCurrentBook();
+            SaveGame.CurrentState = InteractionState.PROLOGUE;
             SaveGame.Save(SaveGame.AutoSaveFile, out _);
             return Task.CompletedTask;
+        }
+
+        private void ArchiveCurrentBook()
+        {
+            if (string.IsNullOrWhiteSpace(SaveGame.Prologue)
+                && SaveGame.StorySegments.Count == 0
+                && SaveGame.Battles.Count == 0)
+            {
+                return;
+            }
+
+            var number = SaveGame.CharacterSheet.Level + 1;
+            if (!SaveGame.Books.Any(book => book.Number == number))
+            {
+                SaveGame.Books.Add(new BookRecord
+                {
+                    Number = number,
+                    Prologue = SaveGame.Prologue,
+                    Segments = [.. SaveGame.StorySegments],
+                    Battles = [.. SaveGame.Battles]
+                });
+            }
+
+            SaveGame.CharacterSheet.Level++;
+            SaveGame.CharacterSheet.ActiveBuffs.Clear();
+            SaveGame.CharacterSheet.ResetBaseStata();
+            SaveGame.Story = new StoryState();
+            SaveGame.StorySegments.Clear();
+            SaveGame.Battles.Clear();
+            SaveGame.Prologue = string.Empty;
+            SaveGame.Turn = 0;
+            SaveGame.CurrentState = InteractionState.PROLOGUE;
+            SaveGame.ChoiceState = null;
+            SaveGame.BattleState = null;
+            SaveGame.ChanceState = null;
+            SaveGame.ShopState = null;
+            SaveGame.StoryArcWriterSnapshot = null;
+            SaveGame.DungeonMasterSnapshot = null;
+            SaveGame.CheckNarratorSnapshot = null;
+            SaveGame.BattleNarratorSnapshot = null;
+            SaveGame.CompactorSnapshot = null;
+            _lastScene = string.Empty;
+            _lastResult = string.Empty;
         }
 
         private async Task<string> RunConsequenceLoopAsync(ChoiceOption choice, string result, CancellationToken ct)
@@ -525,6 +594,7 @@ namespace PathOfTheInfiniteCore
                         result = await RunChanceFromArgsAsync(args, ct);
                         continue;
                     case "end_adventure" when args is not null:
+                        _adventureEnded = true;
                         return ReadString(args, "summary") ?? "The adventure ends.";
                     case "relay_summary" when args is not null:
                         ApplyRewards(args);

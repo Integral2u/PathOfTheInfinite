@@ -5,7 +5,6 @@ using PathOfTheInfiniteCore.World;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 
 namespace PathOfTheInfinite.Views.Pages
 {
@@ -37,40 +36,71 @@ namespace PathOfTheInfinite.Views.Pages
             StockPanel.Children.Clear();
             foreach (var item in _state.Stock.ToList())
             {
-                var button = new TextImageButton
-                {
-                    Text = $"{item.Name} - {item.Cost}g",
-                    Source = Icon("Shop.png"),
-                    Height = 46,
-                    IsEnabled = _game.CharacterSheet.Gold >= item.Cost
-                };
-                button.OnClick += async (_, _) =>
-                {
-                    await _buy(item);
-                    Refresh();
-                };
-                StockPanel.Children.Add(button);
+                var row = BuildRow(
+                    $"{item.Name} - {item.Cost}g",
+                    "Buy",
+                    _game.CharacterSheet.Gold >= item.Cost,
+                    async () =>
+                    {
+                        await _buy(item);
+                        Refresh();
+                    });
+                StockPanel.Children.Add(row);
             }
 
             InventoryPanel.Children.Clear();
             foreach (var item in _game.CharacterSheet.Inventory.ToList())
             {
-                var button = new TextImageButton
-                {
-                    Text = $"{item.Name} +{Math.Max(1, item.Cost / 2)}g",
-                    Source = Icon("Inventory.png"),
-                    Height = 46
-                };
-                button.OnClick += async (_, _) =>
-                {
-                    await _sell(item);
-                    Refresh();
-                };
-                InventoryPanel.Children.Add(button);
+                var row = BuildRow(
+                    $"{item.Name} +{Math.Max(1, item.Cost / 2)}g",
+                    "Sell",
+                    true,
+                    async () =>
+                    {
+                        await _sell(item);
+                        Refresh();
+                    });
+                InventoryPanel.Children.Add(row);
             }
         }
 
-        private static ImageSource Icon(string name) => new BitmapImage(new Uri($"/Assets/Icons/{name}", UriKind.Relative));
+        private static Grid BuildRow(string text, string action, bool enabled, Func<Task> onClick)
+        {
+            var row = new Grid { Height = 58, Margin = new Thickness(0, 2, 0, 2) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var nameView = new Viewbox
+            {
+                Stretch = Stretch.Uniform,
+                StretchDirection = StretchDirection.DownOnly,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(4, 0, 8, 0)
+            };
+            nameView.Child = new TextBlock
+            {
+                Text = text,
+                FontFamily = new FontFamily("Georgia"),
+                FontSize = 20,
+                Foreground = new SolidColorBrush(Color.FromRgb(0x28, 0x21, 0x1A))
+            };
+            Grid.SetColumn(nameView, 0);
+            row.Children.Add(nameView);
+
+            var button = new SmallSimpleButton
+            {
+                Text = action,
+                Width = 87,
+                Height = 54,
+                IsEnabled = enabled
+            };
+            button.OnClick += async (_, _) => await onClick();
+            Grid.SetColumn(button, 1);
+            row.Children.Add(button);
+
+            return row;
+        }
 
         private void Leave_Click(object sender, EventArgs e)
         {

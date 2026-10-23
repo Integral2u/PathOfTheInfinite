@@ -30,13 +30,13 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0" Margin="4" VerticalAlignment="Top">
-                <Image x:Name="PlayerImage" Height="170" Stretch="Uniform" HorizontalAlignment="Center"/>
+                <Image x:Name="PlayerImage" Height="210" Stretch="Uniform" Opacity="0.5" HorizontalAlignment="Center"/>
                 <TextBlock x:Name="PlayerName" HorizontalAlignment="Center" FontFamily="Georgia" FontSize="20" Foreground="#28211A" Margin="0,4,0,2"/>
                 <TextBlock x:Name="PlayerStats" HorizontalAlignment="Center" TextAlignment="Center" FontFamily="Georgia" FontSize="14" Foreground="#28211A"/>
             </StackPanel>
 
             <StackPanel Grid.Column="1" Margin="4" VerticalAlignment="Top">
-                <Image x:Name="EnemyImage" Height="170" Stretch="Uniform" HorizontalAlignment="Center"/>
+                <Image x:Name="EnemyImage" Height="210" Stretch="Uniform" Opacity="0.5" HorizontalAlignment="Center"/>
                 <TextBlock x:Name="EnemyName" HorizontalAlignment="Center" FontFamily="Georgia" FontSize="20" Foreground="#28211A" Margin="0,4,0,2"/>
                 <TextBlock x:Name="EnemyStats" HorizontalAlignment="Center" TextAlignment="Center" FontFamily="Georgia" FontSize="14" Foreground="#28211A"/>
             </StackPanel>

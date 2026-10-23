@@ -20,4 +20,12 @@ namespace PathOfTheInfiniteCore.World
         public int Turn { get; set; }
         public int Book { get; set; }
     }
+
+    public sealed class BookRecord
+    {
+        public int Number { get; set; }
+        public string Prologue { get; set; } = string.Empty;
+        public List<StorySegment> Segments { get; set; } = [];
+        public List<BattleRecord> Battles { get; set; } = [];
+    }
 }

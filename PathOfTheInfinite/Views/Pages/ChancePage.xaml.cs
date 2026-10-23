@@ -27,7 +27,7 @@ namespace PathOfTheInfinite.Views.Pages
         private void UpdateView()
         {
             var game = _state.Game;
-            TitleText.Text = $"Chance - {game.Type}";
+            TitleText.Text = $"Chance - {GameName(game.Type)}";
             DetailsText.Text = game.Type switch
             {
                 ChanceGameType.OutRollChallenger => $"First to {game.Target} wins. Up to {game.MaxRolls} rolls.\n{game.PlayerStat} vs {game.OpponentName ?? "the challenger"}",
@@ -100,5 +100,13 @@ namespace PathOfTheInfinite.Views.Pages
             die.RollTo(value, _ => tcs.TrySetResult());
             return tcs.Task;
         }
+
+        private static string GameName(ChanceGameType type) => type switch
+        {
+            ChanceGameType.OutRollChallenger => "Out Roll Challenger",
+            ChanceGameType.FirstTo => "First To",
+            ChanceGameType.ReachTarget => "Reach Target",
+            _ => type.ToString()
+        };
     }
 }

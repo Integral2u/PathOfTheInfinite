@@ -15,13 +15,16 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock x:Name="TitleText"
-                   HorizontalAlignment="Center"
-                   Text="Chance"
-                   Foreground="#28211A"
-                   FontFamily="Georgia"
-                   FontSize="30"
-                   Margin="0,0,0,4"/>
+        <Border BorderBrush="#28211A" BorderThickness="0,0,0,1" Padding="0,0,0,4" Margin="0,0,0,6">
+            <TextBlock x:Name="TitleText"
+                       HorizontalAlignment="Center"
+                       Text="Chance"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center"
+                       Foreground="#28211A"
+                       FontFamily="Georgia"
+                       FontSize="30"/>
+        </Border>
 
         <TextBlock x:Name="DetailsText"
                    Grid.Row="1"

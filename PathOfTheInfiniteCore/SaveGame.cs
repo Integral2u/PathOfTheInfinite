@@ -24,6 +24,7 @@ namespace PathOfTheInfiniteCore
         public StoryState Story { get; set; } = new();
         public List<BattleRecord> Battles { get; set; } = [];
         public List<StorySegment> StorySegments { get; set; } = [];
+        public List<BookRecord> Books { get; set; } = [];
         public string Prologue { get; set; } = string.Empty;
         public ChatSessionSnapshot? StoryArcWriterSnapshot { get; set; }
         public ChatSessionSnapshot? DungeonMasterSnapshot { get; set; }

@@ -10,7 +10,9 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <TextBlock HorizontalAlignment="Center"
@@ -18,40 +20,33 @@
                    Foreground="#28211A"
                    FontFamily="Georgia"
                    FontSize="30"
-                   Margin="0,0,0,4"/>
+                   Margin="0,0,0,2"/>
 
-        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,8">
-            <controls:SmallSimpleButton x:Name="BattlesButton" Text="Battles" OnClick="ShowBattles_Click"/>
-            <controls:SmallSimpleButton x:Name="StoryButton" Text="Story" OnClick="ShowStory_Click"/>
+        <ComboBox x:Name="BookSelector"
+                  Grid.Row="1"
+                  Width="170"
+                  HorizontalAlignment="Center"
+                  FontFamily="Georgia"
+                  FontSize="16"
+                  Margin="0,0,0,6"
+                  SelectionChanged="BookSelector_SelectionChanged"/>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6">
+            <controls:ImageButton x:Name="BattlesButton" Source="/Assets/Icons/Dragon.png" Width="60" Height="60" ToolTip="Battles" OnClick="ShowBattles_Click"/>
+            <controls:ImageButton x:Name="StoryButton" Source="/Assets/Icons/Quests.png" Width="60" Height="60" ToolTip="Story" OnClick="ShowStory_Click"/>
         </StackPanel>
 
-        <Grid x:Name="BattlesPanel" Grid.Row="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="2*"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
+        <UniformGrid x:Name="BattleGrid"
+                     Grid.Row="3"
+                     Columns="4"
+                     Rows="1"
+                     VerticalAlignment="Top"/>
 
-            <StackPanel Grid.Column="0">
-                <UniformGrid x:Name="BattleGrid" Columns="2" Rows="3" Height="300"/>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
-                    <controls:SmallSimpleButton x:Name="PrevButton" Text="&lt;" OnClick="Prev_Click"/>
-                    <controls:SmallSimpleButton x:Name="NextButton" Text="&gt;" OnClick="Next_Click"/>
-                </StackPanel>
-            </StackPanel>
-
-            <StackPanel Grid.Column="1" Margin="8,0,0,0">
-                <Image x:Name="MonsterImage" Height="140" Stretch="Uniform" HorizontalAlignment="Center"/>
-                <TextBlock x:Name="BattleDetail"
-                           TextWrapping="Wrap"
-                           TextAlignment="Center"
-                           FontFamily="Georgia"
-                           FontSize="14"
-                           Foreground="#28211A"
-                           Margin="0,6,0,0"/>
-            </StackPanel>
-        </Grid>
-
-        <ScrollViewer x:Name="StoryPanel" Grid.Row="2" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+        <ScrollViewer x:Name="StoryPanel"
+                      Grid.Row="3"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled"
+                      Visibility="Collapsed">
             <TextBlock x:Name="StoryText"
                        TextWrapping="Wrap"
                        FontFamily="Georgia"
@@ -60,5 +55,10 @@
                        Foreground="#28211A"
                        Margin="4"/>
         </ScrollViewer>
+
+        <StackPanel x:Name="BattlePager" Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
+            <controls:ImageButton x:Name="PrevButton" Source="/Assets/Icons/Back.png" Width="50" Height="50" OnClick="Prev_Click"/>
+            <controls:ImageButton x:Name="NextButton" Source="/Assets/Icons/Forward.png" Width="50" Height="50" OnClick="Next_Click"/>
+        </StackPanel>
     </Grid>
 </UserControl>
