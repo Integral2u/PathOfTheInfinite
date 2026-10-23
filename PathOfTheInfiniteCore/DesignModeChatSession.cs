@@ -196,10 +196,10 @@ namespace PathOfTheInfiniteCore
                     arguments = new JsonObject
                     {
                         ["prompt"] = "The path divides. What do you do?",
-                        ["ids"] = new JsonArray("approach", "sneak", "chest", "market"),
-                        ["labels"] = new JsonArray("Approach the figure", "Sneak past", "Open the chest", "Visit the market"),
-                        ["actionTypes"] = new JsonArray("story", "check", "story", "shop"),
-                        ["details"] = new JsonArray("", "Stealth|9", "", "Market|Rope:10;Magic Key:25;Potion of Grace:20;Torch:8;Lantern:20;Map Fragment:0")
+                        ["ids"] = new JsonArray("approach", "sneak", "fight", "chest", "market"),
+                        ["labels"] = new JsonArray("Approach the figure", "Sneak past", "Fight the goblin", "Open the chest", "Visit the market"),
+                        ["actionTypes"] = new JsonArray("story", "check", "battle", "chance", "shop"),
+                        ["details"] = new JsonArray("", "Stealth|9", "Goblin|humanoid|12|4|Goblin", "ReachTarget|18|3|Luck", "Market|Rope:10;Magic Key:25;Potion of Grace:20;Torch:8;Lantern:20;Map Fragment:0")
                     };
                     return true;
 
@@ -216,53 +216,14 @@ namespace PathOfTheInfiniteCore
                     return true;
 
                 case "CONSEQUENCE":
-                    var resultStart = input.IndexOf("Result:", StringComparison.OrdinalIgnoreCase);
-                    var resultEnd = input.IndexOf("Turn context:", StringComparison.OrdinalIgnoreCase);
-                    var resultText = resultStart >= 0 && resultEnd > resultStart
-                        ? input[(resultStart + "Result:".Length)..resultEnd]
-                        : input;
-
-                    var resolved = resultText.Contains("defeated", StringComparison.OrdinalIgnoreCase)
-                        || resultText.Contains("slain", StringComparison.OrdinalIgnoreCase)
-                        || resultText.Contains("contest", StringComparison.OrdinalIgnoreCase)
-                        || resultText.Contains("You leave", StringComparison.OrdinalIgnoreCase);
-
-                    if (!resolved && input.Contains("Player chose: Open the chest", StringComparison.OrdinalIgnoreCase))
+                    toolName = "relay_summary";
+                    arguments = new JsonObject
                     {
-                        toolName = "begin_combat";
-                        arguments = new JsonObject
-                        {
-                            ["name"] = "Mimic",
-                            ["type"] = "aberration",
-                            ["stamina"] = 10,
-                            ["skill"] = 4,
-                            ["image"] = "Mimic"
-                        };
-                    }
-                    else if (!resolved && input.Contains("Player chose: Sneak past", StringComparison.OrdinalIgnoreCase))
-                    {
-                        toolName = "start_chance";
-                        arguments = new JsonObject
-                        {
-                            ["gameType"] = "OutRollChallenger",
-                            ["target"] = 3,
-                            ["maxRolls"] = 5,
-                            ["stat"] = "Luck",
-                            ["opponentName"] = "Trap Spirit",
-                            ["opponentBonus"] = 1
-                        };
-                    }
-                    else
-                    {
-                        toolName = "relay_summary";
-                        arguments = new JsonObject
-                        {
-                            ["summary"] = input.Contains("Player chose: Visit the market", StringComparison.OrdinalIgnoreCase)
-                                ? "The traveller finished at the market and moved on."
-                                : "The traveller pressed onward.",
-                            ["gold"] = 5
-                        };
-                    }
+                        ["summary"] = input.Contains("Player chose: Visit the market", StringComparison.OrdinalIgnoreCase)
+                            ? "The traveller finished at the market and moved on."
+                            : "The traveller pressed onward.",
+                        ["gold"] = 5
+                    };
                     return true;
 
                 case "RELAY":

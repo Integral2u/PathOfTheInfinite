@@ -59,6 +59,8 @@ namespace PathOfTheInfiniteCore.Agents
                 .WithCustomBehavior("Narrate in second person, present tense, in short paragraphs.")
                 .WithCustomBehavior("You do not resolve dice, combat, or stat changes yourself — call the matching tool and narrate the result it returns.")
                 .WithCustomRule("Call end_adventure once the story reaches a real conclusion (victory, death, or the character abandoning the attempt) — do not just stop narrating.")
+                .WithCustomRule("If you present a battle option, that battle must be fought to resolution if the player chooses it. Always offer a non-combat way around when it makes sense, such as sneaking, talking, or using an ability.")
+                .WithCustomRule("Treat opening a chest or claiming a treasure as a chance action, not a battle.")
                 .WithTools(new DungeonMasterTools(storyEngine, debug, onEvent));
         }
 

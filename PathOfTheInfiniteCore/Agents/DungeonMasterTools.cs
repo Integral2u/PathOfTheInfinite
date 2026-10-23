@@ -15,7 +15,7 @@ namespace PathOfTheInfiniteCore.Agents
             OnEvent = onEvent;
         }
 
-        [ToolDesc("Present the player's next choices. Action types: story, check, chance, battle, shop, end.")]
+        [ToolDesc("Present the player's next choices. Action types: story, check, chance, battle, shop, end. Use chance for chests and treasure; use battle only for a real fight.")]
         public string present_choices(
             [ToolDesc("Short question or instruction shown above the choices.")] string prompt,
             [ToolDesc("Parallel choice ids.")] List<string> ids,
@@ -32,7 +32,7 @@ namespace PathOfTheInfiniteCore.Agents
             [ToolDesc("Optional gold change.")] int gold = 0)
             => "ok";
 
-        [ToolDesc("Begin a surprise combat when the resolved action triggers a fight.")]
+        [ToolDesc("Begin a story-forced combat. A battle option must be fought to resolution; only an explicit non-combat choice avoids it.")]
         public string begin_combat(
             [ToolDesc("Enemy name.")] string name,
             [ToolDesc("Enemy type, e.g. humanoid, beast, undead.")] string type = "humanoid",
@@ -41,7 +41,7 @@ namespace PathOfTheInfiniteCore.Agents
             [ToolDesc("Optional monster image name, e.g. Goblin, Wolf, Dragon.")] string? image = null)
             => "ok";
 
-        [ToolDesc("Start a dice-based chance game. Types: OutRollChallenger, FirstTo, ReachTarget.")]
+        [ToolDesc("Start a dice-based chance game for a chest, reward, or trap. Types: OutRollChallenger, FirstTo, ReachTarget.")]
         public string start_chance(
             [ToolDesc("Game type.")] string gameType,
             [ToolDesc("Target wins or score.")] int target = 3,
