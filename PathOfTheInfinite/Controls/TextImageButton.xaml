@@ -18,7 +18,7 @@
     </UserControl.Style>
     <Grid Background="Transparent" PreviewMouseDown="Click">
         <Border Grid.Row="1" BorderBrush="#28211A" BorderThickness="0,0,0,0" Margin="3">
-            <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
                 <StackPanel HorizontalAlignment="Stretch" Orientation="Vertical">
                     <Grid>
                         <Border BorderBrush="#28211A" BorderThickness="0,1,0,1" Margin="4">
@@ -31,6 +31,7 @@
                                 <!-- Text: fades to orange while the whole button is hovered -->
                                 <TextBlock FontFamily="Georgia" FontSize="22" Margin="5"
                                            Foreground="#000000"
+                                           TextWrapping="Wrap"
                                            Text="{Binding Text, RelativeSource={RelativeSource AncestorType=UserControl}}">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
