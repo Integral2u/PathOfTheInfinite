@@ -14,7 +14,7 @@ namespace PathOfTheInfiniteCore
         private readonly List<ChatMessage> _history = [];
         private int _turn;
         private int _resolveCount;
-        private bool _sneakUsed;
+        private int _choiceSet;
 
         public DesignModeChatSession(AgentTypes agentWriter, StoryEngine storyEngine)
         {
@@ -198,37 +198,26 @@ namespace PathOfTheInfiniteCore
 
                 case "CHOOSE":
                     toolName = "present_choices";
+                    var set = _choiceSet++;
                     var choices = new JsonObject
                     {
                         ["prompt"] = "The path divides. What do you do?",
-                        ["ids"] = new JsonArray("approach", "fight", "chest", "market"),
+                        ["ids"] = new JsonArray($"approach-{set}", $"fight-{set}", $"chest-{set}", $"market-{set}"),
                         ["labels"] = new JsonArray("Approach the figure", "Fight the goblin", "Open the chest", "Visit the market"),
                         ["actionTypes"] = new JsonArray("story", "battle", "chance", "shop"),
                         ["details"] = new JsonArray("", "Goblin|humanoid|12|4|Goblin", "reward|ReachTarget|18|3|Luck", "Market|Rope:10;Magic Key:25;Potion of Grace:20;Torch:8;Lantern:20;Map Fragment:0")
                     };
-                    if (!_sneakUsed)
+                    if (!StoryEngine.SaveGame.UsedOneShotChoices.Contains("sneak"))
                     {
                         choices["ids"]!.AsArray().Insert(1, JsonValue.Create("sneak"));
                         choices["labels"]!.AsArray().Insert(1, JsonValue.Create("Sneak past"));
-                        choices["actionTypes"]!.AsArray().Insert(1, JsonValue.Create("check"));
-                        choices["details"]!.AsArray().Insert(1, JsonValue.Create("Stealth|9"));
+                        choices["actionTypes"]!.AsArray().Insert(1, JsonValue.Create("chance"));
+                        choices["details"]!.AsArray().Insert(1, JsonValue.Create("contest|OutRollChallenger|2|3|Skill|Goblin|2"));
                     }
                     arguments = choices;
                     return true;
 
                 case "RESOLVE":
-                    if (input.Contains("Sneak past", StringComparison.OrdinalIgnoreCase))
-                    {
-                        _sneakUsed = true;
-                        toolName = "request_check";
-                        arguments = new JsonObject
-                        {
-                            ["stat"] = "Skill",
-                            ["difficulty"] = 15
-                        };
-                        return true;
-                    }
-
                     _resolveCount++;
                     if (_resolveCount % 2 == 1)
                         return false;
@@ -267,7 +256,8 @@ namespace PathOfTheInfiniteCore
                     }
 
                     var sneakResolved = input.Contains("Player chose: Sneak past", StringComparison.OrdinalIgnoreCase)
-                        && resultText.Contains("success", StringComparison.OrdinalIgnoreCase);
+                        && (resultText.Contains("You win", StringComparison.OrdinalIgnoreCase)
+                            || resultText.Contains("success", StringComparison.OrdinalIgnoreCase));
 
                     toolName = "relay_summary";
                     arguments = new JsonObject

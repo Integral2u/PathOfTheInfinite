@@ -183,6 +183,8 @@ namespace PathOfTheInfiniteCore
                     && SaveGame.CharacterSheet.Luck <= 0
                         ? option with { Enabled = false }
                         : option)
+                .Where(option => option.ActionType == ActionType.Shop
+                    || !SaveGame.UsedOneShotChoices.Contains(option.Id))
                 .ToList();
 
             var prompt = turn.ToolCall?["arguments"] is JsonObject args
@@ -200,6 +202,8 @@ namespace PathOfTheInfiniteCore
         private async Task HandleChoiceAsync(ChoiceOption choice, CancellationToken ct)
         {
             _adventureEnded = false;
+            if (choice.ActionType != ActionType.Shop)
+                SaveGame.UsedOneShotChoices.Add(choice.Id);
             var storyAction = choice.ActionType is ActionType.Story or ActionType.Check or ActionType.End;
             var battleAction = choice.Action is BattleAction;
             if (storyAction)
@@ -635,6 +639,7 @@ namespace PathOfTheInfiniteCore
             SaveGame.Story = new StoryState();
             SaveGame.StorySegments.Clear();
             SaveGame.Battles.Clear();
+            SaveGame.UsedOneShotChoices.Clear();
             SaveGame.Prologue = string.Empty;
             SaveGame.Turn = 0;
             SaveGame.CurrentState = InteractionState.PROLOGUE;

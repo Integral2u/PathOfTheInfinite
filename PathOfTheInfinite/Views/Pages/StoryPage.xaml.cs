@@ -24,6 +24,8 @@ namespace PathOfTheInfinite.Views.Pages
         {
             InitializeComponent();
             CharacterLevel.Text = $"Book {StoryHelpers.IntToRoman(currentGame.CharacterSheet.Level + 1)}";
+            if (GameEngine.DesignMode)
+                CharacterLevel.Text += $"  -  Turn {currentGame.Turn}";
         }
 
         public void AppendStoryToken(string token) => Story.AppendToken(token);

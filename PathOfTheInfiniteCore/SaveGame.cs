@@ -26,6 +26,7 @@ namespace PathOfTheInfiniteCore
         public List<BattleRecord> Battles { get; set; } = [];
         public List<StorySegment> StorySegments { get; set; } = [];
         public List<BookRecord> Books { get; set; } = [];
+        public HashSet<string> UsedOneShotChoices { get; set; } = [];
         public CharacterSnapshot? BookStart { get; set; }
         public string LastOutcome { get; set; } = string.Empty;
         public bool BonusStatRollAvailable { get; set; }
