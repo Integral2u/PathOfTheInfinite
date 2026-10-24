@@ -29,15 +29,16 @@ namespace PathOfTheInfiniteCore.Interaction
         public const int InitialPlayerPoints = 30 * 4;
         public const int ExtraPlayerPointsPerBook = 4; //+roll
         public const int ReduceHealthEveryNthTurn = 3;
-        public const int TargetTurns = 40; // story driven by agent.
+        public const int TargetTurns = 20; // story driven by agent.
         public const int EndingWarningTurns = 5;
         
         //generate enemystats based on turns and level
         public EnemySheet GenerateStats(SaveGame saveGame, string name, string? image)
         {
             int turn = Math.Min(saveGame.Turn, TargetTurns);
-            int points = Math.Max(((InitialPlayerPoints) + (saveGame.CharacterSheet.Level)) * (turn / TargetTurns), 20);
-            var split = _rng.NextDouble() * 0.6;
+            //Every win level gets a roll for bonus points
+            int points = Math.Max(((InitialPlayerPoints) + ((int)(saveGame.CharacterSheet.Level*2.5))) * (turn / TargetTurns), 20);
+            var split = _rng.NextDouble() * 0.65;
             var skill = (int)Math.Floor(((0.2 + split) * points) + 0.5);
             var stamina = (int)Math.Floor(((0.2 + (0.6 - split)) * points) + 0.5);
             return new EnemySheet()

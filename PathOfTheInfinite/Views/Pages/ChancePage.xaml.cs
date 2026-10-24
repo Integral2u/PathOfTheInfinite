@@ -77,6 +77,7 @@ namespace PathOfTheInfinite.Views.Pages
             RollButton.Visibility = finished ? Visibility.Collapsed : Visibility.Visible;
             RollLuckButton.Visibility = finished ? Visibility.Collapsed : Visibility.Visible;
             FinishButton.Visibility = finished ? Visibility.Visible : Visibility.Collapsed;
+            RollLuckButton.Text = $"Roll with Luck ({_game.CharacterSheet.Luck})";
             RollLuckButton.IsEnabled = _game.CharacterSheet.Luck > 0;
             if (game.OpponentName is not null)
                 OpponentPanel.Visibility = Visibility.Visible;

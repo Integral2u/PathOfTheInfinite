@@ -12,7 +12,6 @@ namespace PathOfTheInfiniteCore
     public class DesignModeChatSession : IChatSession
     {
         private readonly List<ChatMessage> _history = [];
-        private int _turn;
         private int _resolveCount;
         private int _choiceSet;
 
@@ -101,7 +100,6 @@ namespace PathOfTheInfiniteCore
         {
             await Task.Yield();
             AddMessage(new ChatMessage { Role = ChatRole.User, Content = userInput, Name = UserName, Artifacts = artifacts });
-            _turn++;
 
             var phase = ReadPhase(userInput);
             if (TryBuildToolCall(phase, userInput, out var toolName, out var arguments))
@@ -160,16 +158,26 @@ namespace PathOfTheInfiniteCore
 
         private string NarrationFor(string phase) => phase switch
         {
-            "SCENE" => "The road bends toward a dark watchtower. A figure waits beside a chest, and the market lanterns glow beyond the ridge.",
+            "SCENE" => SceneProse(),
             "RESOLVE" => "You move carefully, and the way ahead is clear.",
             "NARRATE" => "The attempt succeeds, though not without cost.",
             "BATTLE" => "Steel meets claw. The exchange is brief and brutal.",
             _ => string.Empty
         };
 
+        private string SceneProse() => (StoryEngine.SaveGame.Turn % 5) switch
+        {
+            0 => "The path forks beneath a leaning sign. One way dips into dark trees; the other climbs toward a ruined wall.",
+            1 => "A goblin blocks the road, spear lowered. Behind it, the path narrows between mossy stones.",
+            2 => "Lanterns and canvas stalls mark a market at the roadside. Beyond it, the road continues into the hills.",
+            3 => "A chest waits in the hollow of a fallen tree, half-hidden by ferns.",
+            4 => "Storm clouds gather over a narrow cave mouth. The road ahead is lost in rain.",
+            _ => "The road bends onward."
+        };
+
         private string ProseFor(string phase) => phase switch
         {
-            "SCENE" => "The road bends toward a dark watchtower. A figure waits beside a chest, and the market lanterns glow beyond the ridge. The air smells of rain and old iron.",
+            "SCENE" => SceneProse(),
             "RESOLVE" => "You move carefully, and the way ahead is clear.",
             "NARRATE" => "The attempt succeeds, though not without cost. You steady yourself and look for the next way forward.",
             "BATTLE" => "Steel meets claw. The exchange is brief and brutal.",
@@ -199,22 +207,64 @@ namespace PathOfTheInfiniteCore
                 case "CHOOSE":
                     toolName = "present_choices";
                     var set = _choiceSet++;
-                    var choices = new JsonObject
+                    var scenario = StoryEngine.SaveGame.Turn % 5;
+                    var prompt = scenario switch
                     {
-                        ["prompt"] = "The path divides. What do you do?",
-                        ["ids"] = new JsonArray($"approach-{set}", $"fight-{set}", $"chest-{set}", $"market-{set}"),
-                        ["labels"] = new JsonArray("Approach the figure", "Fight the goblin", "Open the chest", "Visit the market"),
-                        ["actionTypes"] = new JsonArray("story", "battle", "chance", "shop"),
-                        ["details"] = new JsonArray("", "Goblin|humanoid|12|4|Goblin", "reward|ReachTarget|18|3|Luck", "Market|Rope:10;Magic Key:25;Potion of Grace:20;Torch:8;Lantern:20;Map Fragment:0")
+                        0 => "The path forks ahead. Which way do you go?",
+                        1 => "The goblin blocks the road. What do you do?",
+                        2 => "A market waits beside the road. What now?",
+                        3 => "A chest sits in the hollow. What do you do?",
+                        _ => "The storm is closing in. What do you do?"
                     };
-                    if (!StoryEngine.SaveGame.UsedOneShotChoices.Contains("sneak"))
+                    var ids = new JsonArray();
+                    var labels = new JsonArray();
+                    var actionTypes = new JsonArray();
+                    var details = new JsonArray();
+
+                    void Add(string id, string label, string type, string detail = "")
                     {
-                        choices["ids"]!.AsArray().Insert(1, JsonValue.Create("sneak"));
-                        choices["labels"]!.AsArray().Insert(1, JsonValue.Create("Sneak past"));
-                        choices["actionTypes"]!.AsArray().Insert(1, JsonValue.Create("chance"));
-                        choices["details"]!.AsArray().Insert(1, JsonValue.Create("contest|OutRollChallenger|2|3|Skill|Goblin|2"));
+                        ids.Add(id);
+                        labels.Add(label);
+                        actionTypes.Add(type);
+                        details.Add(detail);
                     }
-                    arguments = choices;
+
+                    switch (scenario)
+                    {
+                        case 0:
+                            Add($"left-{set}", "Take the left path", "story");
+                            Add($"right-{set}", "Take the right path", "story");
+                            Add($"sign-{set}", "Study the old sign", "check", "Lore|9");
+                            break;
+                        case 1:
+                            Add($"fight-{set}", "Fight the goblin", "battle", "Goblin|humanoid|12|4|Goblin");
+                            if (!StoryEngine.SaveGame.UsedOneShotChoices.Contains("sneak"))
+                                Add("sneak", "Sneak past", "chance", "contest|OutRollChallenger|2|3|Skill|Goblin|2");
+                            Add($"talk-{set}", "Try to talk it down", "story");
+                            break;
+                        case 2:
+                            Add($"market-{set}", "Visit the market", "shop", "Market|Rope:10;Magic Key:25;Potion of Grace:20;Torch:8;Lantern:20;Map Fragment:0");
+                            Add($"road-{set}", "Continue along the road", "story");
+                            break;
+                        case 3:
+                            Add($"chest-{set}", "Open the chest", "chance", "reward|ReachTarget|18|3|Luck");
+                            Add($"leave-{set}", "Leave it and move on", "story");
+                            break;
+                        default:
+                            Add($"cave-{set}", "Shelter in the cave", "story");
+                            Add($"storm-{set}", "Push through the storm", "chance", "trap|ReachTarget|14|3|Stamina");
+                            Add($"search-{set}", "Search for another way", "check", "Skill|10");
+                            break;
+                    }
+
+                    arguments = new JsonObject
+                    {
+                        ["prompt"] = prompt,
+                        ["ids"] = ids,
+                        ["labels"] = labels,
+                        ["actionTypes"] = actionTypes,
+                        ["details"] = details
+                    };
                     return true;
 
                 case "RESOLVE":
@@ -239,7 +289,8 @@ namespace PathOfTheInfiniteCore
                         || resultText.Contains("slain", StringComparison.OrdinalIgnoreCase)
                         || resultText.Contains("contest", StringComparison.OrdinalIgnoreCase)
                         || resultText.Contains("You leave", StringComparison.OrdinalIgnoreCase)
-                        || resultText.Contains("success", StringComparison.OrdinalIgnoreCase);
+                        || resultText.Contains("success", StringComparison.OrdinalIgnoreCase)
+                        || input.Contains("Player chose: Try to talk it down", StringComparison.OrdinalIgnoreCase);
 
                     if (input.Contains("[ENDING]", StringComparison.OrdinalIgnoreCase)
                         && StoryEngine.SaveGame.PendingBattle is null
@@ -258,6 +309,7 @@ namespace PathOfTheInfiniteCore
                     var sneakResolved = input.Contains("Player chose: Sneak past", StringComparison.OrdinalIgnoreCase)
                         && (resultText.Contains("You win", StringComparison.OrdinalIgnoreCase)
                             || resultText.Contains("success", StringComparison.OrdinalIgnoreCase));
+                    var talkResolved = input.Contains("Player chose: Try to talk it down", StringComparison.OrdinalIgnoreCase);
 
                     toolName = "relay_summary";
                     arguments = new JsonObject
@@ -266,7 +318,7 @@ namespace PathOfTheInfiniteCore
                             ? "The traveller finished at the market and moved on."
                             : "The traveller pressed onward.",
                         ["gold"] = 5,
-                        ["encounterResolved"] = sneakResolved
+                        ["encounterResolved"] = sneakResolved || talkResolved
                     };
                     return true;
 

@@ -7,58 +7,77 @@
              mc:Ignorable="d"
              Height="580" Width="500" d:Background="AntiqueWhite">
     <Grid Margin="12">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+        <Grid x:Name="BooksView">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
 
-        <TextBlock HorizontalAlignment="Center"
-                   Text="Lore"
-                   Foreground="#28211A"
-                   FontFamily="Georgia"
-                   FontSize="30"
-                   Margin="0,0,0,2"/>
+            <Border BorderBrush="#28211A" BorderThickness="0,0,0,1" Padding="0,0,0,4" Margin="0,0,0,6">
+                <TextBlock HorizontalAlignment="Center"
+                           Text="Lore"
+                           Foreground="#28211A"
+                           FontFamily="Georgia"
+                           FontSize="30"/>
+            </Border>
 
-        <ComboBox x:Name="BookSelector"
-                  Grid.Row="1"
-                  Width="170"
-                  HorizontalAlignment="Center"
-                  FontFamily="Georgia"
-                  FontSize="16"
-                  Margin="0,0,0,6"
-                  SelectionChanged="BookSelector_SelectionChanged"/>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <WrapPanel x:Name="BooksPanel" HorizontalAlignment="Center"/>
+            </ScrollViewer>
+        </Grid>
 
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6">
-            <controls:ImageButton x:Name="BattlesButton" Source="/Assets/Icons/Dragon.png" Width="60" Height="60" ToolTip="Battles" OnClick="ShowBattles_Click"/>
-            <controls:ImageButton x:Name="StoryButton" Source="/Assets/Icons/Quests.png" Width="60" Height="60" ToolTip="Story" OnClick="ShowStory_Click"/>
-        </StackPanel>
+        <Grid x:Name="BookDetailView" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-        <UniformGrid x:Name="BattleGrid"
-                     Grid.Row="3"
-                     Columns="4"
-                     Rows="1"
-                     VerticalAlignment="Top"/>
+            <Grid Grid.Row="0" Margin="0,0,0,6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <controls:ImageButton x:Name="BackButton" Source="/Assets/Icons/Back.png" Width="50" Height="50" OnClick="Back_Click"/>
+                <TextBlock x:Name="BookTitle"
+                           Grid.Column="1"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"
+                           FontFamily="Georgia"
+                           FontSize="24"
+                           Foreground="#28211A"/>
+            </Grid>
 
-        <ScrollViewer x:Name="StoryPanel"
-                      Grid.Row="3"
-                      VerticalScrollBarVisibility="Auto"
-                      HorizontalScrollBarVisibility="Disabled"
-                      Visibility="Collapsed">
-            <TextBlock x:Name="StoryText"
-                       TextWrapping="Wrap"
-                       FontFamily="Georgia"
-                       FontSize="15"
-                       LineHeight="22"
-                       Foreground="#28211A"
-                       Margin="4"/>
-        </ScrollViewer>
+            <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6">
+                <controls:ImageButton x:Name="BattlesButton" Source="/Assets/Icons/Dragon.png" Width="60" Height="60" ToolTip="Battles" OnClick="ShowBattles_Click"/>
+                <controls:ImageButton x:Name="StoryButton" Source="/Assets/Icons/Quests.png" Width="60" Height="60" ToolTip="Story" OnClick="ShowStory_Click"/>
+            </StackPanel>
 
-        <StackPanel x:Name="BattlePager" Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
-            <controls:ImageButton x:Name="PrevButton" Source="/Assets/Icons/Back.png" Width="50" Height="50" OnClick="Prev_Click"/>
-            <controls:ImageButton x:Name="NextButton" Source="/Assets/Icons/Forward.png" Width="50" Height="50" OnClick="Next_Click"/>
-        </StackPanel>
+            <UniformGrid x:Name="BattleGrid"
+                         Grid.Row="2"
+                         Columns="4"
+                         Rows="1"
+                         VerticalAlignment="Top"/>
+
+            <ScrollViewer x:Name="StoryPanel"
+                          Grid.Row="2"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Visibility="Collapsed">
+                <TextBlock x:Name="StoryText"
+                           TextWrapping="Wrap"
+                           FontFamily="Georgia"
+                           FontSize="15"
+                           LineHeight="22"
+                           Foreground="#28211A"
+                           Margin="4"/>
+            </ScrollViewer>
+
+            <StackPanel x:Name="BattlePager" Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
+                <controls:ImageButton x:Name="PrevButton" Source="/Assets/Icons/Back.png" Width="50" Height="50" OnClick="Prev_Click"/>
+                <controls:ImageButton x:Name="NextButton" Source="/Assets/Icons/Forward.png" Width="50" Height="50" OnClick="Next_Click"/>
+            </StackPanel>
+        </Grid>
     </Grid>
 </UserControl>

@@ -177,12 +177,7 @@ namespace PathOfTheInfiniteCore
             if (options.Count == 0)
                 options = [new ChoiceOption("continue", "Continue", new StoryAction())];
 
-            options = options.Select(option =>
-                    option.Action is ChanceAction chance
-                    && chance.Game.PlayerStat.Equals("Luck", StringComparison.OrdinalIgnoreCase)
-                    && SaveGame.CharacterSheet.Luck <= 0
-                        ? option with { Enabled = false }
-                        : option)
+            options = options
                 .Where(option => option.ActionType == ActionType.Shop
                     || !SaveGame.UsedOneShotChoices.Contains(option.Id))
                 .ToList();
@@ -794,20 +789,18 @@ namespace PathOfTheInfiniteCore
                 SaveGame.CharacterSheet.Gold += amount;
         }
 
-        private int TargetTurns => GameEngine.DesignMode ? 12 : GameLogic.TargetTurns;
+        private int TargetTurns => GameLogic.TargetTurns;
 
         private string EndingGuidance()
         {
             var target = TargetTurns;
             var warning = Math.Max(1, target - GameLogic.EndingWarningTurns);
-            if (GameEngine.DesignMode)
-                warning = Math.Max(1, target - 1);
 
             if (SaveGame.Turn >= target)
                 return $"[ENDING] Turn {SaveGame.Turn}/{target}. The story must reach its conclusion now. Call end_adventure.";
 
             if (SaveGame.Turn >= warning)
-                return $"[ENDING] Turn {SaveGame.Turn}/{target}. The story is nearing its conclusion. Begin steering toward a final outcome.";
+                return $"[ENDING-WARNING] Turn {SaveGame.Turn}/{target}. The story is nearing its conclusion. Begin steering toward a final outcome.";
 
             return $"Turn {SaveGame.Turn}/{target}.";
         }

@@ -1,3 +1,4 @@
+using PathOfTheInfinite.Controls;
 using PathOfTheInfiniteCore;
 using PathOfTheInfiniteCore.World;
 using System.IO;
@@ -39,42 +40,63 @@ namespace PathOfTheInfinite.Views.Pages
                 });
             }
             _books = _books.OrderBy(book => book.Number).ToList();
-
-            BookSelector.ItemsSource = _books
-                .Select(book => $"Book {StoryHelpers.IntToRoman(book.Number)}")
-                .ToList();
-
-            var index = _books.FindIndex(book => book.Number == currentNumber);
-            if (index < 0) index = 0;
-            _selectedBook = _books[index];
-            BookSelector.SelectedIndex = index;
-            RefreshBattles();
-            BuildStoryText();
+            RefreshBooks();
         }
 
-        private void BookSelector_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void RefreshBooks()
         {
-            var index = BookSelector.SelectedIndex;
-            if (index < 0 || index >= _books.Count) return;
-
-            _selectedBook = _books[index];
-            _battlePage = 0;
-            RefreshBattles();
-            BuildStoryText();
+            BooksPanel.Children.Clear();
+            foreach (var book in _books)
+            {
+                var outcome = string.IsNullOrWhiteSpace(book.Outcome) ? "In Progress" : book.Outcome;
+                var tile = new TextImageButton
+                {
+                    Text = $"Book {StoryHelpers.IntToRoman(book.Number)} - {outcome}",
+                    Source = Icon("Book.png"),
+                    Width = 210,
+                    Height = 58,
+                    Margin = new Thickness(3)
+                };
+                tile.OnClick += (_, _) => OpenBook(book);
+                BooksPanel.Children.Add(tile);
+            }
         }
 
-        private void ShowBattles_Click(object sender, EventArgs e)
+        private void OpenBook(BookRecord book)
+        {
+            _selectedBook = book;
+            _battlePage = 0;
+            var outcome = string.IsNullOrWhiteSpace(book.Outcome) ? "In Progress" : book.Outcome;
+            BookTitle.Text = $"Book {StoryHelpers.IntToRoman(book.Number)} - {outcome}";
+            BooksView.Visibility = Visibility.Collapsed;
+            BookDetailView.Visibility = Visibility.Visible;
+            ShowBattles();
+        }
+
+        private void Back_Click(object sender, EventArgs e)
+        {
+            BookDetailView.Visibility = Visibility.Collapsed;
+            BooksView.Visibility = Visibility.Visible;
+        }
+
+        private void ShowBattles_Click(object sender, EventArgs e) => ShowBattles();
+
+        private void ShowStory_Click(object sender, EventArgs e) => ShowStory();
+
+        private void ShowBattles()
         {
             BattleGrid.Visibility = Visibility.Visible;
             BattlePager.Visibility = Visibility.Visible;
             StoryPanel.Visibility = Visibility.Collapsed;
+            RefreshBattles();
         }
 
-        private void ShowStory_Click(object sender, EventArgs e)
+        private void ShowStory()
         {
             BattleGrid.Visibility = Visibility.Collapsed;
             BattlePager.Visibility = Visibility.Collapsed;
             StoryPanel.Visibility = Visibility.Visible;
+            BuildStoryText();
         }
 
         private void Prev_Click(object sender, EventArgs e)
@@ -95,7 +117,6 @@ namespace PathOfTheInfinite.Views.Pages
         private void RefreshBattles()
         {
             BattleGrid.Children.Clear();
-            BattlePager.Visibility = BattleGrid.Visibility;
 
             if (_selectedBook is null)
                 return;
@@ -219,5 +240,7 @@ namespace PathOfTheInfinite.Views.Pages
                 ? "No story recorded yet."
                 : builder.ToString();
         }
+
+        private static ImageSource Icon(string name) => new BitmapImage(new Uri($"/Assets/Icons/{name}", UriKind.Relative));
     }
 }
