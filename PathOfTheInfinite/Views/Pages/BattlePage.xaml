@@ -90,12 +90,8 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <Viewbox Grid.Column="0" Stretch="Uniform" StretchDirection="DownOnly" Margin="2">
-                    <controls:TextImageButton x:Name="AttackButton" Text="Attack" Source="/Assets/Icons/Monsters.png" Width="300" Height="52" OnClick="Attack_Click"/>
-                </Viewbox>
-                <Viewbox Grid.Column="1" Stretch="Uniform" StretchDirection="DownOnly" Margin="2">
-                    <controls:TextImageButton x:Name="AttackLuckButton" Text="Attack with Luck" Source="/Assets/Icons/Luck.png" Width="300" Height="52" OnClick="AttackLuck_Click"/>
-                </Viewbox>
+                <controls:TextImageButton x:Name="AttackButton" Text="Attack" Source="/Assets/Icons/Monsters.png" Height="52" OnClick="Attack_Click"/>
+                <controls:TextImageButton x:Name="AttackLuckButton" Grid.Column="1" Text="Attack with Luck" Source="/Assets/Icons/Luck.png" Height="52" OnClick="AttackLuck_Click"/>
             </Grid>
 
             <controls:TextImageButton x:Name="FinishButton" Text="Continue" Source="/Assets/Icons/Forward.png" Height="52" Margin="0,4,0,0" Visibility="Collapsed" OnClick="Finish_Click"/>
