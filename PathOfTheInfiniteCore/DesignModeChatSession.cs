@@ -241,8 +241,20 @@ namespace PathOfTheInfiniteCore
                     return true;
 
                 case "CONSEQUENCE":
+                    var resultStart = input.IndexOf("Result:", StringComparison.OrdinalIgnoreCase);
+                    var resultEnd = input.IndexOf("Turn context:", StringComparison.OrdinalIgnoreCase);
+                    var resultText = resultStart >= 0 && resultEnd > resultStart
+                        ? input[(resultStart + "Result:".Length)..resultEnd]
+                        : input;
+                    var justResolvedInteraction = resultText.Contains("defeated", StringComparison.OrdinalIgnoreCase)
+                        || resultText.Contains("slain", StringComparison.OrdinalIgnoreCase)
+                        || resultText.Contains("contest", StringComparison.OrdinalIgnoreCase)
+                        || resultText.Contains("You leave", StringComparison.OrdinalIgnoreCase)
+                        || resultText.Contains("success", StringComparison.OrdinalIgnoreCase);
+
                     if (input.Contains("[ENDING]", StringComparison.OrdinalIgnoreCase)
-                        && StoryEngine.SaveGame.PendingBattle is null)
+                        && StoryEngine.SaveGame.PendingBattle is null
+                        && !justResolvedInteraction)
                     {
                         var outcome = StoryEngine.SaveGame.Books.Count % 2 == 0 ? "victory" : "death";
                         toolName = "end_adventure";
@@ -254,11 +266,6 @@ namespace PathOfTheInfiniteCore
                         return true;
                     }
 
-                    var resultStart = input.IndexOf("Result:", StringComparison.OrdinalIgnoreCase);
-                    var resultEnd = input.IndexOf("Turn context:", StringComparison.OrdinalIgnoreCase);
-                    var resultText = resultStart >= 0 && resultEnd > resultStart
-                        ? input[(resultStart + "Result:".Length)..resultEnd]
-                        : input;
                     var sneakResolved = input.Contains("Player chose: Sneak past", StringComparison.OrdinalIgnoreCase)
                         && resultText.Contains("success", StringComparison.OrdinalIgnoreCase);
 

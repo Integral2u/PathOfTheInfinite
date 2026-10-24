@@ -57,7 +57,13 @@ namespace PathOfTheInfinite.Views.Pages
                 EnemyStats.Text = $"Stamina {_state.Enemy.Stamina}\nSkill {_state.Enemy.Skill}";
             }
 
+            var last = _state.Rounds.LastOrDefault();
+            RollText.Text = last is null
+                ? string.Empty
+                : $"You {last.PlayerRoll1}+{last.PlayerRoll2} + Skill {sheet.Skill}{(last.LuckBonus > 0 ? $" + Luck {last.LuckBonus}" : string.Empty)} = {last.PlayerTotal}" +
+                  $"   Enemy {last.EnemyRoll1}+{last.EnemyRoll2} + Skill {_state.Enemy?.Skill ?? 0} = {last.EnemyTotal}";
             CommentaryText.Text = _state.Commentary.LastOrDefault() ?? string.Empty;
+            AttackLuckButton.Text = $"Attack with Luck ({sheet.Luck})";
             var finished = _state.Result != BattleResult.Unresolved;
             AttackButton.Visibility = finished ? Visibility.Collapsed : Visibility.Visible;
             AttackLuckButton.Visibility = finished ? Visibility.Collapsed : Visibility.Visible;

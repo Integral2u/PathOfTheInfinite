@@ -8,6 +8,12 @@ public sealed class ActiveBuff
     public int TurnsRemaining { get; set; }
 }
 
+public sealed class ConsumedItem
+{
+    public required string Name { get; init; }
+    public int TurnsRemaining { get; set; }
+}
+
 public sealed class CharacterSheet
 {
     public bool EditMode { get; set; }
@@ -20,6 +26,7 @@ public sealed class CharacterSheet
     public HashSet<string> Abilities { get; init; } = [];
     public List<InventoryItem> Inventory { get; init; } = [];
     public List<ActiveBuff> ActiveBuffs { get; init; } = [];
+    public List<ConsumedItem> ConsumedItems { get; init; } = [];
     public int ImageSetVariant { get; set; } = 1;
     public int BaseHealth { get; set; }
     public int Health { get => GetStat(nameof(Health)); set => SetStat(nameof(Health), Math.Clamp(value, 0, EditMode ? BaseHealth = value : MaxFor(nameof(Health)))); }
@@ -79,6 +86,20 @@ public sealed class CharacterSheet
 
             ActiveBuffs.RemoveAt(i);
             SetStat(buff.Stat, GetStat(buff.Stat) - buff.Amount);
+        }
+
+        for (var i = ConsumedItems.Count - 1; i >= 0; i--)
+        {
+            var consumed = ConsumedItems[i];
+            consumed.TurnsRemaining--;
+            if (consumed.TurnsRemaining > 0) continue;
+
+            var item = Inventory.FirstOrDefault(existing =>
+                existing.Name.Equals(consumed.Name, StringComparison.InvariantCultureIgnoreCase));
+            if (item is not null)
+                Inventory.Remove(item);
+
+            ConsumedItems.RemoveAt(i);
         }
     }
 

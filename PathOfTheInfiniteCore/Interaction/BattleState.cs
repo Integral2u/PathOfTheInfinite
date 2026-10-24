@@ -16,5 +16,8 @@ namespace PathOfTheInfiniteCore.Interaction
         int PlayerRoll2,
         int EnemyRoll1,
         int EnemyRoll2,
-        BattleResult Result);
+        BattleResult Result,
+        int PlayerTotal = 0,
+        int EnemyTotal = 0,
+        int LuckBonus = 0);
 }

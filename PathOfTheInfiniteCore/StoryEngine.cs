@@ -177,6 +177,14 @@ namespace PathOfTheInfiniteCore
             if (options.Count == 0)
                 options = [new ChoiceOption("continue", "Continue", new StoryAction())];
 
+            options = options.Select(option =>
+                    option.Action is ChanceAction chance
+                    && chance.Game.PlayerStat.Equals("Luck", StringComparison.OrdinalIgnoreCase)
+                    && SaveGame.CharacterSheet.Luck <= 0
+                        ? option with { Enabled = false }
+                        : option)
+                .ToList();
+
             var prompt = turn.ToolCall?["arguments"] is JsonObject args
                 ? ReadString(args, "prompt") ?? "What do you do?"
                 : "What do you do?";
@@ -386,7 +394,17 @@ namespace PathOfTheInfiniteCore
             if (state.Round >= 20 && state.Result == BattleResult.Unresolved)
                 state.Result = BattleResult.Ended;
 
-            var round = new BattleRound(playerRoll1, playerRoll2, enemyRoll1, enemyRoll2, state.Result);
+            var playerTotal = SaveGame.CharacterSheet.Skill + playerRoll1 + playerRoll2 + _logic.LastLuckBonus;
+            var enemyTotal = state.Enemy.Skill + enemyRoll1 + enemyRoll2;
+            var round = new BattleRound(
+                playerRoll1,
+                playerRoll2,
+                enemyRoll1,
+                enemyRoll2,
+                state.Result,
+                playerTotal,
+                enemyTotal,
+                _logic.LastLuckBonus);
             state.Rounds.Add(round);
 
             var prompt = Phase("BATTLE", $"""
@@ -395,6 +413,8 @@ namespace PathOfTheInfiniteCore
                 Round: {state.Round}
                 Player rolls: {playerRoll1}, {playerRoll2}
                 Enemy rolls: {enemyRoll1}, {enemyRoll2}
+                Player total: {playerTotal}{(round.LuckBonus > 0 ? $" (+ Luck {round.LuckBonus})" : string.Empty)}
+                Enemy total: {enemyTotal}
                 Result: {DescribeBattle(state.Result, state.Enemy)}
                 Narrate the exchange in 1-2 sentences.
                 """);
@@ -769,7 +789,7 @@ namespace PathOfTheInfiniteCore
                 SaveGame.CharacterSheet.Gold += amount;
         }
 
-        private int TargetTurns => GameEngine.DesignMode ? 6 : GameLogic.TargetTurns;
+        private int TargetTurns => GameEngine.DesignMode ? 12 : GameLogic.TargetTurns;
 
         private string EndingGuidance()
         {

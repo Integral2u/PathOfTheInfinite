@@ -17,6 +17,8 @@ namespace PathOfTheInfiniteCore.Interaction
     {
         private readonly Random _rng;
 
+        public int LastLuckBonus { get; private set; }
+
         public GameLogic() : this(0) { }
 
         public GameLogic(int seed)
@@ -77,7 +79,13 @@ namespace PathOfTheInfiniteCore.Interaction
                 sheet.ApplyBuff(item.Name, buff.Name, buff.BuffStatAmount, buff.BuffStatTurns);
 
             if (item.Discard)
-                sheet.Inventory.Remove(item);
+            {
+                sheet.ConsumedItems.Add(new ConsumedItem
+                {
+                    Name = item.Name,
+                    TurnsRemaining = item.Buffs.Max(buff => buff.BuffStatTurns)
+                });
+            }
 
             return true;
         }
@@ -105,13 +113,14 @@ namespace PathOfTheInfiniteCore.Interaction
         //typically enemyRollx would be Random.Shared.Next(1, 7);
         public BattleResult ProcessBattleTurn(CharacterSheet player, int playerRoll1, int playerRoll2, EnemySheet enemy, int enemyRoll1, int enemyRoll2, bool useLuck)
         {
-            //Add Buffs
+            LastLuckBonus = 0;
             var eTotal = enemy.Skill + enemyRoll1 + enemyRoll2;
             var pTotal = player.Skill + playerRoll1 + playerRoll2;
             if (useLuck)
             {
-                pTotal += CalculateAttackLuck(player);
-                player.Luck -= 1; //should this be random?
+                LastLuckBonus = CalculateAttackLuck(player);
+                pTotal += LastLuckBonus;
+                player.Luck -= 1;
             }
             if (eTotal > pTotal)
             {

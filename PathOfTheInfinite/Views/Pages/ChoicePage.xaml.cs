@@ -30,11 +30,12 @@ namespace PathOfTheInfinite.Views.Pages
                 {
                     Text = option.Label,
                     Source = IconFor(option.ActionType),
-                    ToolTip = DetailFor(option)
+                    ToolTip = DetailFor(option),
+                    IsEnabled = option.Enabled
                 };
                 button.OnClick += (_, _) =>
                 {
-                    if (_selected) return;
+                    if (_selected || !option.Enabled) return;
                     _selected = true;
                     foreach (UIElement child in Choices.Children)
                         child.IsEnabled = false;
