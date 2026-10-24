@@ -6,6 +6,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 
 namespace PathOfTheInfinite.Views.Pages
@@ -86,23 +87,46 @@ namespace PathOfTheInfinite.Views.Pages
         {
             AttackButton.IsEnabled = false;
             AttackLuckButton.IsEnabled = false;
-            PlayerImage.Source = _attackImage;
+            await SetPlayerImageAsync(_attackImage);
 
             try
             {
                 var round = await _resolveRound(useLuck, CancellationToken.None);
                 await RollDiceAsync(round);
                 UpdateView();
+
+                if (_state.Result != BattleResult.Unresolved)
+                {
+                    await Task.Delay(1500);
+                    _completion.TrySetResult(_state.Result);
+                }
             }
             finally
             {
-                PlayerImage.Source = _standingImage;
+                await SetPlayerImageAsync(_standingImage);
                 if (_state.Result == BattleResult.Unresolved)
                 {
                     AttackButton.IsEnabled = true;
                     AttackLuckButton.IsEnabled = _game.CharacterSheet.Luck > 0;
                 }
             }
+        }
+
+        private async Task SetPlayerImageAsync(ImageSource? image)
+        {
+            if (ReferenceEquals(PlayerImage.Source, image)) return;
+
+            var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var fadeOut = new DoubleAnimation(0, TimeSpan.FromMilliseconds(120));
+            fadeOut.Completed += (_, _) =>
+            {
+                PlayerImage.Source = image;
+                var fadeIn = new DoubleAnimation(0.5, TimeSpan.FromMilliseconds(160));
+                fadeIn.Completed += (_, _) => tcs.TrySetResult();
+                PlayerImage.BeginAnimation(UIElement.OpacityProperty, fadeIn);
+            };
+            PlayerImage.BeginAnimation(UIElement.OpacityProperty, fadeOut);
+            await tcs.Task;
         }
 
         private void Finish_Click(object sender, EventArgs e)

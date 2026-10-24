@@ -418,7 +418,7 @@ namespace PathOfTheInfiniteCore
             SaveGame.ChanceState = state;
             var success = await GameStateView.ShowChanceAsync(
                 state,
-                token => ResolveChanceRollAsync(state, token),
+                (useLuck, token) => ResolveChanceRollAsync(state, useLuck, token),
                 ct);
             state.Success = success;
             SaveGame.ChanceState = state;
@@ -428,12 +428,19 @@ namespace PathOfTheInfiniteCore
                 : $"You lose the {state.Game.Type} contest.";
         }
 
-        private Task<ChanceRoll> ResolveChanceRollAsync(ChanceState state, CancellationToken ct)
+        private Task<ChanceRoll> ResolveChanceRollAsync(ChanceState state, bool useLuck, CancellationToken ct)
         {
             var game = state.Game;
             var playerDie1 = _logic.Roll(game.DiceSides);
             var playerDie2 = _logic.Roll(game.DiceSides);
-            var playerTotal = playerDie1 + playerDie2 + GetStatValue(SaveGame.CharacterSheet, game.PlayerStat);
+            var baseStat = game.PlayerStat.Equals("Luck", StringComparison.OrdinalIgnoreCase)
+                ? 0
+                : GetStatValue(SaveGame.CharacterSheet, game.PlayerStat);
+            var luckBonus = useLuck ? GetStatValue(SaveGame.CharacterSheet, "Luck") : 0;
+            if (useLuck)
+                SaveGame.CharacterSheet.Luck -= 1;
+
+            var playerTotal = playerDie1 + playerDie2 + baseStat + luckBonus;
 
             int? opponentTotal = null;
             int[]? opponentDice = null;
@@ -452,7 +459,9 @@ namespace PathOfTheInfiniteCore
                 opponentTotal,
                 opponentTotal is null
                     ? $"score {state.Rolls.Where(r => r.OpponentTotal is null).Sum(r => r.PlayerTotal) + playerTotal}"
-                    : playerTotal > opponentTotal ? "win" : "lose");
+                    : playerTotal > opponentTotal ? "win" : "lose",
+                UsedLuck: useLuck,
+                LuckBonus: luckBonus);
 
             state.Rolls.Add(roll);
 

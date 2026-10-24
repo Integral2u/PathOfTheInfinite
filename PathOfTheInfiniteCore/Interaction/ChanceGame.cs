@@ -30,5 +30,7 @@ namespace PathOfTheInfiniteCore.Interaction
         int[]? OpponentDice,
         int PlayerTotal,
         int? OpponentTotal,
-        string Outcome);
+        string Outcome,
+        bool UsedLuck = false,
+        int LuckBonus = 0);
 }

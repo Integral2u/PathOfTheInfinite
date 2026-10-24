@@ -14,6 +14,7 @@ namespace PathOfTheInfiniteCore
         private readonly List<ChatMessage> _history = [];
         private int _turn;
         private int _resolveCount;
+        private bool _sneakUsed;
 
         public DesignModeChatSession(AgentTypes agentWriter, StoryEngine storyEngine)
         {
@@ -197,19 +198,28 @@ namespace PathOfTheInfiniteCore
 
                 case "CHOOSE":
                     toolName = "present_choices";
-                    arguments = new JsonObject
+                    var choices = new JsonObject
                     {
                         ["prompt"] = "The path divides. What do you do?",
-                        ["ids"] = new JsonArray("approach", "sneak", "fight", "chest", "market"),
-                        ["labels"] = new JsonArray("Approach the figure", "Sneak past", "Fight the goblin", "Open the chest", "Visit the market"),
-                        ["actionTypes"] = new JsonArray("story", "check", "battle", "chance", "shop"),
-                        ["details"] = new JsonArray("", "Stealth|9", "Goblin|humanoid|12|4|Goblin", "reward|ReachTarget|18|3|Luck", "Market|Rope:10;Magic Key:25;Potion of Grace:20;Torch:8;Lantern:20;Map Fragment:0")
+                        ["ids"] = new JsonArray("approach", "fight", "chest", "market"),
+                        ["labels"] = new JsonArray("Approach the figure", "Fight the goblin", "Open the chest", "Visit the market"),
+                        ["actionTypes"] = new JsonArray("story", "battle", "chance", "shop"),
+                        ["details"] = new JsonArray("", "Goblin|humanoid|12|4|Goblin", "reward|ReachTarget|18|3|Luck", "Market|Rope:10;Magic Key:25;Potion of Grace:20;Torch:8;Lantern:20;Map Fragment:0")
                     };
+                    if (!_sneakUsed)
+                    {
+                        choices["ids"]!.AsArray().Insert(1, JsonValue.Create("sneak"));
+                        choices["labels"]!.AsArray().Insert(1, JsonValue.Create("Sneak past"));
+                        choices["actionTypes"]!.AsArray().Insert(1, JsonValue.Create("check"));
+                        choices["details"]!.AsArray().Insert(1, JsonValue.Create("Stealth|9"));
+                    }
+                    arguments = choices;
                     return true;
 
                 case "RESOLVE":
                     if (input.Contains("Sneak past", StringComparison.OrdinalIgnoreCase))
                     {
+                        _sneakUsed = true;
                         toolName = "request_check";
                         arguments = new JsonObject
                         {

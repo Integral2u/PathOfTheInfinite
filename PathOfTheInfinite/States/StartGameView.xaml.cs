@@ -261,7 +261,7 @@ namespace PathOfTheInfinite.States
             await page.Completion.WaitAsync(ct);
         }
 
-        public async Task<bool> ShowChanceAsync(ChanceState state, Func<CancellationToken, Task<ChanceRoll>> roll, CancellationToken ct = default)
+        public async Task<bool> ShowChanceAsync(ChanceState state, Func<bool, CancellationToken, Task<ChanceRoll>> roll, CancellationToken ct = default)
         {
             var page = await Application.Current.Dispatcher.InvokeAsync(() => new ChancePage(CurrentGame, state, roll));
             CurrentInteractionControl = page;

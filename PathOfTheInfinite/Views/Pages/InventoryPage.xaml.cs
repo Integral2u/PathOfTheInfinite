@@ -4,6 +4,7 @@ using PathOfTheInfiniteCore.Interaction;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace PathOfTheInfinite.Views.Pages
 {
@@ -38,52 +39,39 @@ namespace PathOfTheInfinite.Views.Pages
 
             foreach (var item in _game.CharacterSheet.Inventory.ToList())
             {
-                var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-                var buffText = item.Buffs is { Length: > 0 }
-                    ? "  " + string.Join(", ", item.Buffs.Select(b => $"+{b.BuffStatAmount} {b.Name} ({b.BuffStatTurns} turns)"))
-                    : string.Empty;
+                var usable = item.Buffs is { Length: > 0 };
                 var active = _game.CharacterSheet.ActiveBuffs.FirstOrDefault(buff =>
                     buff.Source.Equals(item.Name, StringComparison.InvariantCultureIgnoreCase));
+                var buffText = usable
+                    ? "  " + string.Join(", ", item.Buffs!.Select(b => $"+{b.BuffStatAmount} {b.Name} ({b.BuffStatTurns} turns)"))
+                    : string.Empty;
                 var activeText = active is null
                     ? string.Empty
                     : $"  [In use: {active.TurnsRemaining} turn{(active.TurnsRemaining == 1 ? string.Empty : "s")} left]";
 
-                var info = new TextBlock
+                var row = new TextImageButton
                 {
                     Text = item.Name + buffText + activeText,
-                    TextWrapping = TextWrapping.Wrap,
-                    FontFamily = new FontFamily("Georgia"),
-                    FontSize = 16,
-                    Foreground = new SolidColorBrush(Color.FromRgb(0x28, 0x21, 0x1A)),
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(4, 0, 8, 0)
+                    Source = usable ? Icon("Yes.png") : null,
+                    Width = 430,
+                    MinHeight = 58,
+                    Margin = new Thickness(0, 2, 0, 2),
+                    IsEnabled = usable ? active is null : true
                 };
-                Grid.SetColumn(info, 0);
-                row.Children.Add(info);
 
-                if (item.Buffs is { Length: > 0 })
+                if (usable && active is null)
                 {
-                    var use = new SmallSimpleButton
-                    {
-                        Text = active is null ? "Use" : "In Use",
-                        Width = 87,
-                        Height = 54,
-                        IsEnabled = active is null
-                    };
-                    use.OnClick += (_, _) =>
+                    row.OnClick += (_, _) =>
                     {
                         if (GameLogic.UseItem(_game.CharacterSheet, item))
                             Refresh();
                     };
-                    Grid.SetColumn(use, 1);
-                    row.Children.Add(use);
                 }
 
                 ItemsPanel.Children.Add(row);
             }
         }
+
+        private static ImageSource Icon(string name) => new BitmapImage(new Uri($"/Assets/Icons/{name}", UriKind.Relative));
     }
 }

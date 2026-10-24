@@ -51,10 +51,12 @@ namespace PathOfTheInfinite.Views.Pages
             InventoryPanel.Children.Clear();
             foreach (var item in _game.CharacterSheet.Inventory.ToList())
             {
+                var active = _game.CharacterSheet.ActiveBuffs.Any(buff =>
+                    buff.Source.Equals(item.Name, StringComparison.InvariantCultureIgnoreCase));
                 var row = BuildRow(
                     $"{item.Name} +{Math.Max(1, item.Cost / 2)}g",
-                    "Sell",
-                    true,
+                    active ? "In Use" : "Sell",
+                    !active,
                     async () =>
                     {
                         await _sell(item);

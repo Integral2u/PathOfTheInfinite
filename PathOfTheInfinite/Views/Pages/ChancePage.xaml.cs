@@ -11,10 +11,10 @@ namespace PathOfTheInfinite.Views.Pages
     {
         private readonly SaveGame _game;
         private readonly ChanceState _state;
-        private readonly Func<CancellationToken, Task<ChanceRoll>> _roll;
+        private readonly Func<bool, CancellationToken, Task<ChanceRoll>> _roll;
         private readonly TaskCompletionSource<bool> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        public ChancePage(SaveGame game, ChanceState state, Func<CancellationToken, Task<ChanceRoll>> roll)
+        public ChancePage(SaveGame game, ChanceState state, Func<bool, CancellationToken, Task<ChanceRoll>> roll)
         {
             _game = game;
             _state = state;
@@ -59,7 +59,13 @@ namespace PathOfTheInfinite.Views.Pages
                 var roll = _state.Rolls[i];
                 cumulative += roll.PlayerTotal;
                 var dice = roll.PlayerDice is { Length: >= 2 } ? $"{roll.PlayerDice[0]} + {roll.PlayerDice[1]}" : "?";
-                var line = $"Roll {i + 1}: {dice} + {game.PlayerStat} {statValue} = {roll.PlayerTotal}";
+                var baseStat = game.PlayerStat.Equals("Luck", StringComparison.OrdinalIgnoreCase) ? 0 : statValue;
+                var line = $"Roll {i + 1}: {dice}";
+                if (baseStat > 0)
+                    line += $" + {game.PlayerStat} {baseStat}";
+                if (roll.LuckBonus > 0)
+                    line += $" + Luck {roll.LuckBonus}";
+                line += $" = {roll.PlayerTotal}";
                 line += roll.OpponentTotal is null
                     ? $"   [total {cumulative}]"
                     : $"  vs {roll.OpponentTotal} ({roll.Outcome})";
@@ -69,24 +75,34 @@ namespace PathOfTheInfinite.Views.Pages
 
             var finished = _state.Success.HasValue;
             RollButton.Visibility = finished ? Visibility.Collapsed : Visibility.Visible;
+            RollLuckButton.Visibility = finished ? Visibility.Collapsed : Visibility.Visible;
             FinishButton.Visibility = finished ? Visibility.Visible : Visibility.Collapsed;
+            RollLuckButton.IsEnabled = _game.CharacterSheet.Luck > 0;
             if (game.OpponentName is not null)
                 OpponentPanel.Visibility = Visibility.Visible;
         }
 
-        private async void Roll_Click(object sender, EventArgs e)
+        private async void Roll_Click(object sender, EventArgs e) => await RollAsync(useLuck: false);
+
+        private async void RollLuck_Click(object sender, EventArgs e) => await RollAsync(useLuck: true);
+
+        private async Task RollAsync(bool useLuck)
         {
             RollButton.IsEnabled = false;
+            RollLuckButton.IsEnabled = false;
             try
             {
-                var roll = await _roll(CancellationToken.None);
+                var roll = await _roll(useLuck, CancellationToken.None);
                 await RollDiceAsync(roll);
                 UpdateView();
             }
             finally
             {
                 if (!_state.Success.HasValue)
+                {
                     RollButton.IsEnabled = true;
+                    RollLuckButton.IsEnabled = _game.CharacterSheet.Luck > 0;
+                }
             }
         }
 

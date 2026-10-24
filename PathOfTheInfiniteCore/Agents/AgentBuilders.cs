@@ -63,6 +63,7 @@ namespace PathOfTheInfiniteCore.Agents
                 .WithCustomRule("A battle option marks an encounter that stays pending until the player fights it or takes an action that negates it. Do not advance the story while it is unresolved.")
                 .WithCustomRule("Treat opening a chest or claiming a treasure as a chance action, not a battle. For chance actions, use a reward, trap, or contest detail prefix.")
                 .WithCustomRule("When relaying a non-battle action, set encounterResolved only if the action actually defeated, avoided, or otherwise resolved the pending battle.")
+                .WithCustomRule("A sneak or avoidance attempt is one-shot: once it succeeds or fails, do not offer the same attempt again.")
                 .WithTools(new DungeonMasterTools(storyEngine, debug, onEvent));
         }
 
