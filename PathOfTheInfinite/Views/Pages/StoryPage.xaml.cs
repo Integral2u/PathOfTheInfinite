@@ -19,13 +19,21 @@ namespace PathOfTheInfinite.Views.Pages
     /// Interaction logic for StoryPage.xaml
     /// </summary>
     public partial class StoryPage : UserControl
-    {   
+    {
+        private readonly SaveGame _game;
+
         public StoryPage(SaveGame currentGame)
         {
+            _game = currentGame;
             InitializeComponent();
-            CharacterLevel.Text = $"Book {StoryHelpers.IntToRoman(currentGame.CharacterSheet.Level + 1)}";
+            SetTurn(currentGame.Turn);
+        }
+
+        public void SetTurn(int turn)
+        {
+            CharacterLevel.Text = $"Book {StoryHelpers.IntToRoman(_game.CharacterSheet.Level + 1)}";
             if (GameEngine.DesignMode)
-                CharacterLevel.Text += $"  -  Turn {currentGame.Turn}";
+                CharacterLevel.Text += $"  -  Turn {turn}";
         }
 
         public void AppendStoryToken(string token) => Story.AppendToken(token);

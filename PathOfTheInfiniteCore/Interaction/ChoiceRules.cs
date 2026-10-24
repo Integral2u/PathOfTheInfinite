@@ -1,11 +1,26 @@
 namespace PathOfTheInfiniteCore.Interaction
 {
+    public enum TurnRule
+    {
+        Never,
+        Always,
+        OnSuccess,
+        OnFailure
+    }
+
+    public enum ConsumeScope
+    {
+        None,
+        ChoiceSet,
+        Book
+    }
+
     public sealed record ActionRule(
         ActionType Type,
-        bool TakesTurn,
-        bool Revisitable,
-        bool OneShotPerBook,
+        TurnRule Turn,
+        ConsumeScope Consume,
         bool StartsPendingBattle,
+        bool CanResolvePendingBattle,
         bool CreatesStoryPage,
         string PromptHint);
 
@@ -16,64 +31,69 @@ namespace PathOfTheInfiniteCore.Interaction
             {
                 [ActionType.Story] = new(
                     ActionType.Story,
-                    TakesTurn: true,
-                    Revisitable: false,
-                    OneShotPerBook: true,
+                    TurnRule.Always,
+                    ConsumeScope.ChoiceSet,
                     StartsPendingBattle: false,
+                    CanResolvePendingBattle: true,
                     CreatesStoryPage: true,
                     PromptHint: "A narrated action or dialogue choice."),
 
                 [ActionType.Check] = new(
                     ActionType.Check,
-                    TakesTurn: true,
-                    Revisitable: false,
-                    OneShotPerBook: true,
+                    TurnRule.OnSuccess,
+                    ConsumeScope.ChoiceSet,
                     StartsPendingBattle: false,
+                    CanResolvePendingBattle: true,
                     CreatesStoryPage: true,
-                    PromptHint: "A skill, ability, or stat check. One attempt."),
+                    PromptHint: "A skill, ability, or stat test. One attempt; consumes a turn only on success."),
 
                 [ActionType.Chance] = new(
                     ActionType.Chance,
-                    TakesTurn: true,
-                    Revisitable: false,
-                    OneShotPerBook: true,
+                    TurnRule.Never,
+                    ConsumeScope.ChoiceSet,
                     StartsPendingBattle: false,
+                    CanResolvePendingBattle: false,
                     CreatesStoryPage: false,
-                    PromptHint: "A dice-based chance. Use reward for treasure, trap for hazards, contest for opposed games."),
+                    PromptHint: "A dice game: reward, trap, or contest. It does not consume a story turn."),
 
                 [ActionType.Battle] = new(
                     ActionType.Battle,
-                    TakesTurn: true,
-                    Revisitable: false,
-                    OneShotPerBook: true,
+                    TurnRule.Always,
+                    ConsumeScope.ChoiceSet,
                     StartsPendingBattle: true,
+                    CanResolvePendingBattle: true,
                     CreatesStoryPage: false,
-                    PromptHint: "A real fight. It remains pending until won, lost, or negated."),
+                    PromptHint: "A real fight. It always consumes a turn and remains pending until won, lost, or negated."),
 
                 [ActionType.Shop] = new(
                     ActionType.Shop,
-                    TakesTurn: false,
-                    Revisitable: true,
-                    OneShotPerBook: false,
+                    TurnRule.Never,
+                    ConsumeScope.None,
                     StartsPendingBattle: false,
+                    CanResolvePendingBattle: false,
                     CreatesStoryPage: false,
                     PromptHint: "A side visit. It does not consume a turn and can be revisited."),
 
                 [ActionType.End] = new(
                     ActionType.End,
-                    TakesTurn: true,
-                    Revisitable: false,
-                    OneShotPerBook: true,
+                    TurnRule.Always,
+                    ConsumeScope.Book,
                     StartsPendingBattle: false,
+                    CanResolvePendingBattle: false,
                     CreatesStoryPage: true,
                     PromptHint: "A final ending choice. Ends the book.")
             };
 
         public static ActionRule For(ActionType type) => Actions[type];
 
+        public static bool CanCoexist(ActionType first, ActionType second)
+            => !(first == ActionType.Battle && second == ActionType.Chance)
+                && !(first == ActionType.Chance && second == ActionType.Battle);
+
         public const string PromptSummary =
-            "Story, check, chance, battle, and end actions consume a turn. Shop visits do not. " +
-            "Only shops are revisitable. A battle option starts an encounter that stays pending until it is fought or negated. " +
-            "Chests and treasure use chance reward actions; traps use chance trap actions; opposed games use chance contest actions.";
+            "Story and battle actions always consume a turn. Checks consume a turn only on success. " +
+            "Chances and shops do not consume a turn. Only shops are revisitable. " +
+            "A battle option starts an encounter that stays pending until fought or negated. " +
+            "Never offer a chance in the same choice set as a battle. Chests/treasure use chance reward actions; traps use chance trap actions; opposed games use chance contest actions.";
     }
 }

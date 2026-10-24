@@ -209,11 +209,7 @@ namespace PathOfTheInfiniteCore
 
                     foreach (var option in scenario.Options)
                     {
-                        var id = option.StableId ? option.Id : $"{option.Id}-{set}";
-                        if (option.StableId && StoryEngine.SaveGame.UsedOneShotChoices.Contains(option.Id))
-                            continue;
-
-                        ids.Add(id);
+                        ids.Add($"{option.Id}-{set}");
                         labels.Add(option.Label);
                         actionTypes.Add(option.ActionType.ToString().ToLowerInvariant());
                         details.Add(option.Detail);
@@ -230,6 +226,17 @@ namespace PathOfTheInfiniteCore
                     return true;
 
                 case "RESOLVE":
+                    if (input.Contains("Sneak past", StringComparison.OrdinalIgnoreCase))
+                    {
+                        toolName = "request_check";
+                        arguments = new JsonObject
+                        {
+                            ["stat"] = "Skill",
+                            ["difficulty"] = 15
+                        };
+                        return true;
+                    }
+
                     _resolveCount++;
                     if (_resolveCount % 2 == 1)
                         return false;

@@ -13,8 +13,7 @@ namespace PathOfTheInfiniteCore.Interaction
         string Id,
         string Label,
         ActionType ActionType,
-        string Detail = "",
-        bool StableId = false);
+        string Detail = "");
 
     public sealed record ChoiceScenario(
         ChoiceSceneKind Kind,
@@ -42,7 +41,7 @@ namespace PathOfTheInfiniteCore.Interaction
                 "A goblin blocks the road, spear lowered. Behind it, the path narrows between mossy stones.",
                 [
                     new("fight", "Fight the goblin", ActionType.Battle, "Goblin|humanoid|12|4|Goblin"),
-                    new("sneak", "Sneak past", ActionType.Chance, "contest|OutRollChallenger|2|3|Skill|Goblin|2", StableId: true),
+                    new("sneak", "Sneak past", ActionType.Check, "Stealth|15"),
                     new("talk", "Try to talk it down", ActionType.Story)
                 ]),
 
@@ -76,8 +75,8 @@ namespace PathOfTheInfiniteCore.Interaction
         ];
 
         public const string PromptGuide =
-            "Vary the scene shape: a fork may offer 2-3 travel options; a blocked encounter should offer a real fight and a way to avoid or talk it down; " +
+            "Vary the scene shape: a fork may offer 2-3 travel options; a blocked encounter should offer a real fight and a check-based way to avoid or talk it down; " +
             "a market should offer a visit plus moving on; treasure should offer a chance reward plus leaving it; a hazard should offer a chance or check plus a story alternative. " +
-            "Do not always offer every action type.";
+            "Never include a chance when a battle is offered. Do not always offer every action type.";
     }
 }

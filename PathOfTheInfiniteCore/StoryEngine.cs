@@ -175,9 +175,11 @@ namespace PathOfTheInfiniteCore
             var turn = await InvokeAgentAsync(session, baseSnapshot, BuildChoosePrompt(scene, suggestions), appendToStory: true, ct);
             var options = ReadChoiceOptions(turn.ToolCall, "present_choices");
             options = options
-                .Where(option => ChoiceRules.For(option.ActionType).Revisitable
+                .Where(option => ChoiceRules.For(option.ActionType).Consume != ConsumeScope.Book
                     || !SaveGame.UsedOneShotChoices.Contains(option.Id))
                 .ToList();
+            if (options.Any(option => option.ActionType == ActionType.Battle))
+                options = options.Where(option => option.ActionType != ActionType.Chance).ToList();
             if (options.Count == 0)
                 options = [new ChoiceOption("continue", "Continue", new StoryAction())];
 
@@ -198,27 +200,50 @@ namespace PathOfTheInfiniteCore
         {
             _adventureEnded = false;
             var rule = ChoiceRules.For(choice.ActionType);
-            var noTurn = !rule.TakesTurn;
             var storyAction = rule.CreatesStoryPage;
-            var battleAction = choice.Action is BattleAction;
+            var sideVisit = rule.Consume == ConsumeScope.None;
 
-            if (noTurn)
-            {
-                _turnContext = string.Empty;
-            }
-            else
-            {
-                if (rule.OneShotPerBook)
-                    SaveGame.UsedOneShotChoices.Add(choice.Id);
-                _turnContext = _logic.EndTurn(this, choice.Label);
-            }
+            if (rule.Consume != ConsumeScope.None)
+                SaveGame.ChoiceState?.Options.RemoveAll(option => option.Id == choice.Id);
+
+            if (rule.Consume == ConsumeScope.Book)
+                SaveGame.UsedOneShotChoices.Add(choice.Id);
 
             if (storyAction)
                 await GameStateView.BeginStoryPageAsync();
 
-            SaveGame.Story.AddBeat(noTurn ? $"Shop: {choice.Label}" : $"Turn {SaveGame.Turn}: {choice.Label}");
+            var outcome = choice.Action switch
+            {
+                BattleAction battle => await RunBattleAsync(battle, ct),
+                ShopAction shop => await RunShopAsync(shop, ct),
+                ChanceAction chance => await RunChanceAsync(chance, ct),
+                EndAction end => await RunEndAsync(end, ct),
+                _ => await ResolveActionAsync(choice, ct)
+            };
 
-            if (!noTurn && SaveGame.CharacterSheet.Stamina <= 0)
+            var takesTurn = rule.Turn switch
+            {
+                TurnRule.Always => true,
+                TurnRule.Never => false,
+                TurnRule.OnSuccess => outcome.Success == true,
+                TurnRule.OnFailure => outcome.Success == false,
+                _ => false
+            };
+
+            if (takesTurn)
+            {
+                _turnContext = _logic.EndTurn(this, choice.Label);
+                if (storyAction)
+                    await GameStateView.UpdateStoryTurnAsync(SaveGame.Turn);
+            }
+            else
+            {
+                _turnContext = string.Empty;
+            }
+
+            SaveGame.Story.AddBeat(takesTurn ? $"Turn {SaveGame.Turn}: {choice.Label}" : choice.Label);
+
+            if (takesTurn && SaveGame.CharacterSheet.Stamina <= 0)
             {
                 _pendingOutcome = "death";
                 var ending = "Your stamina is spent. The adventure ends here.";
@@ -235,16 +260,7 @@ namespace PathOfTheInfiniteCore
                 return;
             }
 
-            string result = choice.Action switch
-            {
-                BattleAction battle => await RunBattleAsync(battle, ct),
-                ShopAction shop => await RunShopAsync(shop, ct),
-                ChanceAction chance => await RunChanceAsync(chance, ct),
-                EndAction end => await RunEndAsync(end, ct),
-                _ => await ResolveActionAsync(choice, ct)
-            };
-
-            if (noTurn)
+            if (sideVisit)
             {
                 SaveGame.CurrentState = InteractionState.CHOICE;
                 if (SaveGame.ChoiceState is not null)
@@ -257,9 +273,10 @@ namespace PathOfTheInfiniteCore
                 return;
             }
 
-            if (battleAction)
+            if (rule.StartsPendingBattle)
                 SaveGame.PendingBattle = null;
 
+            var result = outcome.Summary;
             _lastResult = result;
             SaveGame.Story.AddBeat(result);
             SaveGame.StorySegments.Add(new StorySegment
@@ -270,9 +287,11 @@ namespace PathOfTheInfiniteCore
                 Book = SaveGame.CharacterSheet.Level + 1
             });
 
-            if (choice.ActionType == ActionType.End)
+            if (outcome.Ended || choice.ActionType == ActionType.End)
             {
-                _pendingOutcome = (choice.Action as EndAction)?.Outcome ?? "abandoned";
+                _pendingOutcome = choice.ActionType == ActionType.End
+                    ? (choice.Action as EndAction)?.Outcome ?? "abandoned"
+                    : "victory";
                 await FinishAsync(result, ct);
                 return;
             }
@@ -303,9 +322,6 @@ namespace PathOfTheInfiniteCore
             {
                 if (SaveGame.ChoiceState is not null)
                 {
-                    if (choice.ActionType != ActionType.Shop)
-                        SaveGame.ChoiceState.Options.RemoveAll(option => option.Id == choice.Id);
-
                     SaveGame.ChoiceState.Prompt = $"{SaveGame.PendingBattle.Enemy?.Name ?? "The enemy"} still blocks the way.";
                     SaveGame.CurrentState = InteractionState.CHOICE;
                     await GameStateView.ShowChoicesAsync(SaveGame.ChoiceState);
@@ -326,7 +342,7 @@ namespace PathOfTheInfiniteCore
             }
         }
 
-        private async Task<string> ResolveActionAsync(ChoiceOption choice, CancellationToken ct)
+        private async Task<InteractionOutcome> ResolveActionAsync(ChoiceOption choice, CancellationToken ct)
         {
             SaveGame.CurrentState = InteractionState.GENERATING;
             var session = GetCheckNarrator();
@@ -345,13 +361,15 @@ namespace PathOfTheInfiniteCore
                     Narrate the outcome in 1-2 sentences.
                     """);
                 var narration = await InvokeAgentAsync(session, baseSnapshot, narratePrompt, appendToStory: true, ct);
-                return string.IsNullOrWhiteSpace(narration.Text) ? summary : $"{summary}\n{narration.Text}";
+                var text = string.IsNullOrWhiteSpace(narration.Text) ? summary : $"{summary}\n{narration.Text}";
+                return new InteractionOutcome(text, check.Success);
             }
 
-            return string.IsNullOrWhiteSpace(turn.Text) ? "The action resolves." : turn.Text;
+            var prose = string.IsNullOrWhiteSpace(turn.Text) ? "The action resolves." : turn.Text;
+            return new InteractionOutcome(prose, choice.ActionType == ActionType.Check ? true : null);
         }
 
-        private async Task<string> RunBattleAsync(BattleAction action, CancellationToken ct)
+        private async Task<InteractionOutcome> RunBattleAsync(BattleAction action, CancellationToken ct)
         {
             SaveGame.CurrentState = InteractionState.BATTLE;
             var generated = _logic.GenerateStats(SaveGame, action.Enemy.Name, action.Enemy.Image);
@@ -387,12 +405,13 @@ namespace PathOfTheInfiniteCore
                 Image = enemy.Image
             });
 
-            return result switch
+            var summary = result switch
             {
                 BattleResult.PlayerWins => $"You defeated {enemy.Name}.",
                 BattleResult.EnemyWins => $"You were slain by {enemy.Name}.",
                 _ => $"The fight with {enemy.Name} ends unresolved."
             };
+            return new InteractionOutcome(summary, result == BattleResult.PlayerWins);
         }
 
         private async Task<BattleRound> ResolveBattleRoundAsync(BattleState state, bool useLuck, CancellationToken ct)
@@ -454,7 +473,7 @@ namespace PathOfTheInfiniteCore
             return round;
         }
 
-        private async Task<string> RunChanceAsync(ChanceAction action, CancellationToken ct)
+        private async Task<InteractionOutcome> RunChanceAsync(ChanceAction action, CancellationToken ct)
         {
             SaveGame.CurrentState = InteractionState.CHANCE;
             var state = new ChanceState { Game = action.Game };
@@ -466,9 +485,10 @@ namespace PathOfTheInfiniteCore
             state.Success = success;
             SaveGame.ChanceState = state;
 
-            return success
+            var summary = success
                 ? $"You win the {state.Game.Type} contest."
                 : $"You lose the {state.Game.Type} contest.";
+            return new InteractionOutcome(summary, success);
         }
 
         private Task<ChanceRoll> ResolveChanceRollAsync(ChanceState state, bool useLuck, CancellationToken ct)
@@ -524,7 +544,7 @@ namespace PathOfTheInfiniteCore
             return Task.FromResult(roll);
         }
 
-        private async Task<string> RunShopAsync(ShopAction action, CancellationToken ct)
+        private async Task<InteractionOutcome> RunShopAsync(ShopAction action, CancellationToken ct)
         {
             SaveGame.CurrentState = InteractionState.SHOP;
             var catalogue = CharacterHelper.InventoryOptions();
@@ -545,7 +565,7 @@ namespace PathOfTheInfiniteCore
                 item => SellItemAsync(state, item),
                 ct);
 
-            return $"You leave {state.Name}.";
+            return new InteractionOutcome($"You leave {state.Name}.");
         }
 
         private Task BuyItemAsync(ShopState state, InventoryItem item)
@@ -597,12 +617,12 @@ namespace PathOfTheInfiniteCore
             return null;
         }
 
-        private async Task<string> RunEndAsync(EndAction action, CancellationToken ct)
+        private async Task<InteractionOutcome> RunEndAsync(EndAction action, CancellationToken ct)
         {
             SaveGame.CurrentState = InteractionState.GENERATING;
             var result = $"The adventure ends: {action.Outcome}.";
             await GameStateView.AppendStoryAsync(result + " ");
-            return result;
+            return new InteractionOutcome(result, Ended: true);
         }
 
         private Task FinishAsync(string result, CancellationToken ct)
@@ -764,9 +784,9 @@ namespace PathOfTheInfiniteCore
                 ReadInt(args, "stamina"),
                 ReadInt(args, "skill"),
                 ReadString(args, "image"));
-            var result = await RunBattleAsync(new BattleAction(enemy), ct);
+            var outcome = await RunBattleAsync(new BattleAction(enemy), ct);
             SaveGame.PendingBattle = null;
-            return result;
+            return outcome.Summary;
         }
 
         private async Task<string> RunChanceFromArgsAsync(JsonObject args, CancellationToken ct)
@@ -785,7 +805,8 @@ namespace PathOfTheInfiniteCore
                 OpponentName: ReadString(args, "opponentName"),
                 OpponentBonus: ReadInt(args, "opponentBonus") ?? 0,
                 Kind: kind);
-            return await RunChanceAsync(new ChanceAction(game), ct);
+            var outcome = await RunChanceAsync(new ChanceAction(game), ct);
+            return outcome.Summary;
         }
 
         private void ApplyRewards(JsonObject args)

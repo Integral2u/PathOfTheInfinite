@@ -217,6 +217,12 @@ namespace PathOfTheInfinite.States
             await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
         }
 
+        public async Task UpdateStoryTurnAsync(int turn)
+        {
+            if (CurrentStoryControl is not StoryPage page) return;
+            await Application.Current.Dispatcher.InvokeAsync(() => page.SetTurn(turn));
+        }
+
         public async Task AppendStoryAsync(string token)
         {
             if (string.IsNullOrEmpty(token)) return;

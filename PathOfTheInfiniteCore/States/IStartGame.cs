@@ -19,6 +19,7 @@ namespace PathOfTheInfiniteCore.States
         void SetStartView();
         void ShowSaveGame();
         Task BeginStoryPageAsync();
+        Task UpdateStoryTurnAsync(int turn);
         Task AppendStoryAsync(string token);
         Task ShowChoicesAsync(ChoiceState state);
         Task<BattleResult> ShowBattleAsync(BattleState state, Func<bool, CancellationToken, Task<BattleRound>> resolveRound, CancellationToken ct = default);
