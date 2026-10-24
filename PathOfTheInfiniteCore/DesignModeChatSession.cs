@@ -167,7 +167,7 @@ namespace PathOfTheInfiniteCore
 
         private string SceneProse() => (StoryEngine.SaveGame.Turn % 5) switch
         {
-            0 => "The path forks beneath a leaning sign. One way dips into dark trees; the other climbs toward a ruined wall.",
+            0 => "The path splits three ways beyond a leaning sign. Low ground lies left, a ridge rises right, and a narrow trail runs between.",
             1 => "A goblin blocks the road, spear lowered. Behind it, the path narrows between mossy stones.",
             2 => "Lanterns and canvas stalls mark a market at the roadside. Beyond it, the road continues into the hills.",
             3 => "A chest waits in the hollow of a fallen tree, half-hidden by ferns.",
@@ -233,8 +233,8 @@ namespace PathOfTheInfiniteCore
                     {
                         case 0:
                             Add($"left-{set}", "Take the left path", "story");
+                            Add($"middle-{set}", "Take the middle path", "story");
                             Add($"right-{set}", "Take the right path", "story");
-                            Add($"sign-{set}", "Study the old sign", "check", "Lore|9");
                             break;
                         case 1:
                             Add($"fight-{set}", "Fight the goblin", "battle", "Goblin|humanoid|12|4|Goblin");

@@ -197,17 +197,26 @@ namespace PathOfTheInfiniteCore
         private async Task HandleChoiceAsync(ChoiceOption choice, CancellationToken ct)
         {
             _adventureEnded = false;
-            if (choice.ActionType != ActionType.Shop)
-                SaveGame.UsedOneShotChoices.Add(choice.Id);
+            var isShop = choice.ActionType == ActionType.Shop;
             var storyAction = choice.ActionType is ActionType.Story or ActionType.Check or ActionType.End;
             var battleAction = choice.Action is BattleAction;
+
+            if (isShop)
+            {
+                _turnContext = string.Empty;
+            }
+            else
+            {
+                SaveGame.UsedOneShotChoices.Add(choice.Id);
+                _turnContext = _logic.EndTurn(this, choice.Label);
+            }
+
             if (storyAction)
                 await GameStateView.BeginStoryPageAsync();
 
-            _turnContext = _logic.EndTurn(this, choice.Label);
-            SaveGame.Story.AddBeat($"Turn {SaveGame.Turn}: {choice.Label}");
+            SaveGame.Story.AddBeat(isShop ? $"Shop: {choice.Label}" : $"Turn {SaveGame.Turn}: {choice.Label}");
 
-            if (SaveGame.CharacterSheet.Stamina <= 0)
+            if (!isShop && SaveGame.CharacterSheet.Stamina <= 0)
             {
                 _pendingOutcome = "death";
                 var ending = "Your stamina is spent. The adventure ends here.";
@@ -232,6 +241,19 @@ namespace PathOfTheInfiniteCore
                 EndAction end => await RunEndAsync(end, ct),
                 _ => await ResolveActionAsync(choice, ct)
             };
+
+            if (isShop)
+            {
+                SaveGame.CurrentState = InteractionState.CHOICE;
+                if (SaveGame.ChoiceState is not null)
+                {
+                    if (SaveGame.PendingBattle is not null)
+                        SaveGame.ChoiceState.Prompt = $"{SaveGame.PendingBattle.Enemy?.Name ?? "The enemy"} still blocks the way.";
+                    await GameStateView.ShowChoicesAsync(SaveGame.ChoiceState);
+                }
+                SaveGame.Save(SaveGame.AutoSaveFile, out _);
+                return;
+            }
 
             if (battleAction)
                 SaveGame.PendingBattle = null;
