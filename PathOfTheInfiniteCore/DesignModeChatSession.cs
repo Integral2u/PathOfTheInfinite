@@ -1,4 +1,5 @@
 ﻿using PathOfTheInfiniteCore.Agents;
+using PathOfTheInfiniteCore.Interaction;
 using SharpMind.Inference.Chat;
 using SharpMind.Inference.Chat.PromptFormatters;
 using SharpMind.Model;
@@ -165,15 +166,8 @@ namespace PathOfTheInfiniteCore
             _ => string.Empty
         };
 
-        private string SceneProse() => (StoryEngine.SaveGame.Turn % 5) switch
-        {
-            0 => "The path splits three ways beyond a leaning sign. Low ground lies left, a ridge rises right, and a narrow trail runs between.",
-            1 => "A goblin blocks the road, spear lowered. Behind it, the path narrows between mossy stones.",
-            2 => "Lanterns and canvas stalls mark a market at the roadside. Beyond it, the road continues into the hills.",
-            3 => "A chest waits in the hollow of a fallen tree, half-hidden by ferns.",
-            4 => "Storm clouds gather over a narrow cave mouth. The road ahead is lost in rain.",
-            _ => "The road bends onward."
-        };
+        private string SceneProse()
+            => ChoiceScenarios.All[StoryEngine.SaveGame.Turn % ChoiceScenarios.All.Count].Scene;
 
         private string ProseFor(string phase) => phase switch
         {
@@ -207,59 +201,27 @@ namespace PathOfTheInfiniteCore
                 case "CHOOSE":
                     toolName = "present_choices";
                     var set = _choiceSet++;
-                    var scenario = StoryEngine.SaveGame.Turn % 5;
-                    var prompt = scenario switch
-                    {
-                        0 => "The path forks ahead. Which way do you go?",
-                        1 => "The goblin blocks the road. What do you do?",
-                        2 => "A market waits beside the road. What now?",
-                        3 => "A chest sits in the hollow. What do you do?",
-                        _ => "The storm is closing in. What do you do?"
-                    };
+                    var scenario = ChoiceScenarios.All[StoryEngine.SaveGame.Turn % ChoiceScenarios.All.Count];
                     var ids = new JsonArray();
                     var labels = new JsonArray();
                     var actionTypes = new JsonArray();
                     var details = new JsonArray();
 
-                    void Add(string id, string label, string type, string detail = "")
+                    foreach (var option in scenario.Options)
                     {
-                        ids.Add(id);
-                        labels.Add(label);
-                        actionTypes.Add(type);
-                        details.Add(detail);
-                    }
+                        var id = option.StableId ? option.Id : $"{option.Id}-{set}";
+                        if (option.StableId && StoryEngine.SaveGame.UsedOneShotChoices.Contains(option.Id))
+                            continue;
 
-                    switch (scenario)
-                    {
-                        case 0:
-                            Add($"left-{set}", "Take the left path", "story");
-                            Add($"middle-{set}", "Take the middle path", "story");
-                            Add($"right-{set}", "Take the right path", "story");
-                            break;
-                        case 1:
-                            Add($"fight-{set}", "Fight the goblin", "battle", "Goblin|humanoid|12|4|Goblin");
-                            if (!StoryEngine.SaveGame.UsedOneShotChoices.Contains("sneak"))
-                                Add("sneak", "Sneak past", "chance", "contest|OutRollChallenger|2|3|Skill|Goblin|2");
-                            Add($"talk-{set}", "Try to talk it down", "story");
-                            break;
-                        case 2:
-                            Add($"market-{set}", "Visit the market", "shop", "Market|Rope:10;Magic Key:25;Potion of Grace:20;Torch:8;Lantern:20;Map Fragment:0");
-                            Add($"road-{set}", "Continue along the road", "story");
-                            break;
-                        case 3:
-                            Add($"chest-{set}", "Open the chest", "chance", "reward|ReachTarget|18|3|Luck");
-                            Add($"leave-{set}", "Leave it and move on", "story");
-                            break;
-                        default:
-                            Add($"cave-{set}", "Shelter in the cave", "story");
-                            Add($"storm-{set}", "Push through the storm", "chance", "trap|ReachTarget|14|3|Stamina");
-                            Add($"search-{set}", "Search for another way", "check", "Skill|10");
-                            break;
+                        ids.Add(id);
+                        labels.Add(option.Label);
+                        actionTypes.Add(option.ActionType.ToString().ToLowerInvariant());
+                        details.Add(option.Detail);
                     }
 
                     arguments = new JsonObject
                     {
-                        ["prompt"] = prompt,
+                        ["prompt"] = scenario.Prompt,
                         ["ids"] = ids,
                         ["labels"] = labels,
                         ["actionTypes"] = actionTypes,

@@ -64,6 +64,8 @@ namespace PathOfTheInfiniteCore.Agents
                 .WithCustomRule("Treat opening a chest or claiming a treasure as a chance action, not a battle. For chance actions, use a reward, trap, or contest detail prefix.")
                 .WithCustomRule("When relaying a non-battle action, set encounterResolved only if the action actually defeated, avoided, or otherwise resolved the pending battle.")
                 .WithCustomRule("A sneak or avoidance attempt is one-shot: once it succeeds or fails, do not offer the same attempt again.")
+                .WithCustomRule(ChoiceRules.PromptSummary)
+                .WithCustomRule(ChoiceScenarios.PromptGuide)
                 .WithTools(new DungeonMasterTools(storyEngine, debug, onEvent));
         }
 

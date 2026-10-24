@@ -174,19 +174,19 @@ namespace PathOfTheInfiniteCore
             var baseSnapshot = _dungeonMasterBase ??= CreateBase(session);
             var turn = await InvokeAgentAsync(session, baseSnapshot, BuildChoosePrompt(scene, suggestions), appendToStory: true, ct);
             var options = ReadChoiceOptions(turn.ToolCall, "present_choices");
-            if (options.Count == 0)
-                options = [new ChoiceOption("continue", "Continue", new StoryAction())];
-
             options = options
-                .Where(option => option.ActionType == ActionType.Shop
+                .Where(option => ChoiceRules.For(option.ActionType).Revisitable
                     || !SaveGame.UsedOneShotChoices.Contains(option.Id))
                 .ToList();
+            if (options.Count == 0)
+                options = [new ChoiceOption("continue", "Continue", new StoryAction())];
 
             var prompt = turn.ToolCall?["arguments"] is JsonObject args
                 ? ReadString(args, "prompt") ?? "What do you do?"
                 : "What do you do?";
 
             SaveGame.PendingBattle = options
+                .Where(option => ChoiceRules.For(option.ActionType).StartsPendingBattle)
                 .Select(option => option.Action)
                 .OfType<BattleAction>()
                 .FirstOrDefault();
@@ -197,26 +197,28 @@ namespace PathOfTheInfiniteCore
         private async Task HandleChoiceAsync(ChoiceOption choice, CancellationToken ct)
         {
             _adventureEnded = false;
-            var isShop = choice.ActionType == ActionType.Shop;
-            var storyAction = choice.ActionType is ActionType.Story or ActionType.Check or ActionType.End;
+            var rule = ChoiceRules.For(choice.ActionType);
+            var noTurn = !rule.TakesTurn;
+            var storyAction = rule.CreatesStoryPage;
             var battleAction = choice.Action is BattleAction;
 
-            if (isShop)
+            if (noTurn)
             {
                 _turnContext = string.Empty;
             }
             else
             {
-                SaveGame.UsedOneShotChoices.Add(choice.Id);
+                if (rule.OneShotPerBook)
+                    SaveGame.UsedOneShotChoices.Add(choice.Id);
                 _turnContext = _logic.EndTurn(this, choice.Label);
             }
 
             if (storyAction)
                 await GameStateView.BeginStoryPageAsync();
 
-            SaveGame.Story.AddBeat(isShop ? $"Shop: {choice.Label}" : $"Turn {SaveGame.Turn}: {choice.Label}");
+            SaveGame.Story.AddBeat(noTurn ? $"Shop: {choice.Label}" : $"Turn {SaveGame.Turn}: {choice.Label}");
 
-            if (!isShop && SaveGame.CharacterSheet.Stamina <= 0)
+            if (!noTurn && SaveGame.CharacterSheet.Stamina <= 0)
             {
                 _pendingOutcome = "death";
                 var ending = "Your stamina is spent. The adventure ends here.";
@@ -242,7 +244,7 @@ namespace PathOfTheInfiniteCore
                 _ => await ResolveActionAsync(choice, ct)
             };
 
-            if (isShop)
+            if (noTurn)
             {
                 SaveGame.CurrentState = InteractionState.CHOICE;
                 if (SaveGame.ChoiceState is not null)
