@@ -201,9 +201,9 @@ namespace PathOfTheInfinite.Views.Pages
             {
                 Margin = new Thickness(3),
                 Padding = new Thickness(4),
-                Background = new SolidColorBrush(Color.FromRgb(0xE8, 0xDC, 0xC0)),
+                Background =  new SolidColorBrush(Colors.Transparent),
                 BorderBrush = new SolidColorBrush(Color.FromRgb(0x28, 0x21, 0x1A)),
-                BorderThickness = new Thickness(1),
+                BorderThickness = new Thickness(1,0,1,0),
                 Child = panel
             };
         }

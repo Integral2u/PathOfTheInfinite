@@ -17,7 +17,9 @@ xmlns:controls="clr-namespace:PathOfTheInfinite.Controls">
                 </StackPanel>
                 <Grid Margin="530,20,0,0" Width="500" Height="550">
                     <ContentControl x:Name="PartHostA"/>
-                    <ContentControl x:Name="PartHostB" Opacity="0"/>
+                    <ContentControl x:Name="PartHostB" Opacity="1">
+                        <Image Source="/Assets/Art/Art01.png" Opacity="0.5"/>
+                    </ContentControl>
                 </Grid>
             </Grid>
         </Viewbox>

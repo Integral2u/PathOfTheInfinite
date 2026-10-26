@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:PathOfTheInfinite" xmlns:controls="clr-namespace:PathOfTheInfinite.Controls"
         mc:Ignorable="d"
-        Title="Path of the Infinte" Height="450" Width="800" Background="Black">
+        Title="Path of the Infinte" Height="450" Width="800" Background="Black" WindowState="Maximized">
 
     <Viewbox Stretch="Fill">
         <Grid Width="1408" Height="768">

@@ -13,6 +13,6 @@
         </Viewbox>
         </Border>
         <!--<local:TextImageButton  Grid.Row="1" Text="Roll"  x:Name="RollButton" OnClick="RollButton_OnClick" Source="/Assets/Icons/Luck.png" Width="150"/>-->
-        <local:SimpleButton Grid.Row="1" x:Name="RollButton" Text="Roll" OnClick="RollButton_OnClick"/>
+        <local:SimpleButton Grid.Row="1" x:Name="RollButton" Text="ROLL" OnClick="RollButton_OnClick"/>
     </StackPanel>
 </UserControl>
