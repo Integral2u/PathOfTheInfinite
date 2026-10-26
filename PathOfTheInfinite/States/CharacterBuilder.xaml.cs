@@ -1,4 +1,4 @@
-﻿using PathOfTheInfinite.Controls;
+using PathOfTheInfinite.Controls;
 using PathOfTheInfiniteCore.Interaction;
 using PathOfTheInfiniteCore.World;
 using System;
@@ -45,7 +45,7 @@ namespace PathOfTheInfinite.States
                 Name = "Thorgar",
                 Class = CharacterArchetype.BARBARIAN,
                 Gender = Gender.Male,
-                Gold = 30,
+                Gold = GameLogic.StartingGold,
                 EditMode = true
             };
             InitializeComponent();
@@ -66,9 +66,16 @@ namespace PathOfTheInfinite.States
             ClassView.ViewImage = CharacterClasses[CharacterSheet.Class];
             GenderText.Text = CharacterSheet.Gender.ToString();
             CharacterNameBox.Text = CharacterSheet.Name;
+            var step = 1f / CharacterSheet.MaxValue;
+            HealthSlider.Step = step;
+            SkillSlider.Step = step;
+            StaminaSlider.Step = step;
+            LuckSlider.Step = step;
             var stats = sheet == null ? CharacterHelper.GetDefaultStats(CharacterSheet.Class, AvailablePoints - 5) : CharacterSheet.Stats;            
             foreach (var s in stats)
             {
+                if (s.Key.Equals(nameof(CharacterSheet.Gold), StringComparison.InvariantCultureIgnoreCase))
+                    continue;
                 AvailablePoints -= s.Value;
                 CharacterSheet.SetStat(s.Key, s.Value);
                 SetSlider(s.Key, s.Value);
@@ -86,7 +93,7 @@ namespace PathOfTheInfinite.States
             SkillSlider.SetPlusEnabled(enable);
             LuckSlider.SetPlusEnabled(enable);
             PointsText.Text = $"Available Points {AvailablePoints}";
-            ContinueButton.IsEnabled = HasRolled && AvailablePoints == 0 && !string.IsNullOrWhiteSpace(CharacterNameBox.Text);
+            ContinueButton.IsEnabled = HasRolled && AvailablePoints <= 0 && !string.IsNullOrWhiteSpace(CharacterNameBox.Text);
         }
         private void SetSlider(string key, int value)
         {
@@ -140,7 +147,7 @@ namespace PathOfTheInfinite.States
             if (CharacterSheet == null) return;
             CharacterSheet.Name = CharacterNameBox.Text;
             if (ContinueButton == null) return;
-            ContinueButton.IsEnabled = HasRolled && AvailablePoints == 0 && !string.IsNullOrWhiteSpace(CharacterNameBox.Text);
+            ContinueButton.IsEnabled = HasRolled && AvailablePoints <= 0 && !string.IsNullOrWhiteSpace(CharacterNameBox.Text);
         }        
 
         private bool _suppressSliderEvent;
@@ -149,7 +156,7 @@ namespace PathOfTheInfinite.States
             if (CharacterSheet == null || _suppressSliderEvent) return;
 
             int current = CharacterSheet.Health;
-            int target = (int)(HealthSlider.GetPercentage() * CharacterSheet.MaxValue);
+            int target = (int)Math.Round(HealthSlider.GetPercentage() * CharacterSheet.MaxValue);
             target = Math.Min(target, current + AvailablePoints);
             target = Math.Clamp(target, 0, CharacterSheet.MaxValue);
 
@@ -170,7 +177,7 @@ namespace PathOfTheInfinite.States
             if (CharacterSheet == null|| _suppressSliderEvent) return;
 
             int current = CharacterSheet.Skill;
-            int target = (int)(SkillSlider.GetPercentage() * CharacterSheet.MaxValue);
+            int target = (int)Math.Round(SkillSlider.GetPercentage() * CharacterSheet.MaxValue);
             target = Math.Min(target, current + AvailablePoints);
             target = Math.Clamp(target, 0, CharacterSheet.MaxValue);
 
@@ -178,7 +185,7 @@ namespace PathOfTheInfinite.States
             {
                 CharacterSheet.Skill = target;
                 AvailablePoints += current - target;      // refund or spend only the real delta
-                HealthText.Text = $"Skill {CharacterSheet.Skill}";
+                SkillText.Text = $"Skill {CharacterSheet.Skill}";
                 EnableDisableSliders();
                 _suppressSliderEvent = true;                  // SetPercentage re-fires this handler
                 SkillSlider.SetPercentage(target / (float)CharacterSheet.MaxValue);
@@ -191,7 +198,7 @@ namespace PathOfTheInfinite.States
             if (CharacterSheet == null || _suppressSliderEvent) return;
 
             int current = CharacterSheet.Stamina;
-            int target = (int)(StaminaSlider.GetPercentage() * CharacterSheet.MaxValue);
+            int target = (int)Math.Round(StaminaSlider.GetPercentage() * CharacterSheet.MaxValue);
             target = Math.Min(target, current + AvailablePoints);
             target = Math.Clamp(target, 0, CharacterSheet.MaxValue);
 
@@ -199,7 +206,7 @@ namespace PathOfTheInfinite.States
             {
                 CharacterSheet.Stamina = target;
                 AvailablePoints += current - target;      // refund or spend only the real delta
-                HealthText.Text = $"Stamina {CharacterSheet.Stamina}";
+                StaminaText.Text = $"Stamina {CharacterSheet.Stamina}";
                 EnableDisableSliders();
                 _suppressSliderEvent = true;                  // SetPercentage re-fires this handler
                 StaminaSlider.SetPercentage(target / (float)CharacterSheet.MaxValue);
@@ -212,7 +219,7 @@ namespace PathOfTheInfinite.States
             if (CharacterSheet == null || _suppressSliderEvent) return;
 
             int current = CharacterSheet.Luck;
-            int target = (int)(LuckSlider.GetPercentage() * CharacterSheet.MaxValue);
+            int target = (int)Math.Round(LuckSlider.GetPercentage() * CharacterSheet.MaxValue);
             target = Math.Min(target, current + AvailablePoints);
             target = Math.Clamp(target, 0, CharacterSheet.MaxValue);
 
@@ -220,7 +227,7 @@ namespace PathOfTheInfinite.States
             {
                 CharacterSheet.Luck = target;
                 AvailablePoints += current - target;      // refund or spend only the real delta
-                HealthText.Text = $"Luck {CharacterSheet.Luck}";
+                LuckText.Text = $"Luck {CharacterSheet.Luck}";
                 EnableDisableSliders();
                 _suppressSliderEvent = true;                  // SetPercentage re-fires this handler
                 LuckSlider.SetPercentage(target / (float)CharacterSheet.MaxValue);
@@ -239,6 +246,27 @@ namespace PathOfTheInfinite.States
             AvailablePoints += p;
             PreviousClassButton.IsEnabled = true;
             NextClassButton.IsEnabled = true;
+            HasRolled = true;
+            EnableDisableSliders();
+        }
+
+        public void ConfigureForBookProgress(int bonusPoints, bool requiresRoll)
+        {
+            PreviousClassButton.IsEnabled = false;
+            NextClassButton.IsEnabled = false;
+            PreviousGenderButton.IsEnabled = false;
+            NextGenderButton.IsEnabled = false;
+            CharacterNameBox.IsReadOnly = true;
+            CancelButton.Visibility = Visibility.Collapsed;
+            HasRolled = !requiresRoll;
+            if (bonusPoints > 0)
+                AvailablePoints += bonusPoints;
+            EnableDisableSliders();
+        }
+
+        public void AddBonusRoll(int points)
+        {
+            AvailablePoints += points;
             HasRolled = true;
             EnableDisableSliders();
         }

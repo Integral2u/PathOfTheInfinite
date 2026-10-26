@@ -12,6 +12,7 @@ namespace PathOfTheInfiniteCore.States
         public Action<float>? OnEffectVolumeChanged { get; set; }
         Action? OnCancelLoading { get; set; }
         public Action<string?> ContinueWithPrompt { get; set; }
+        public Action<string>? OnTestCompleteRequested { get; set; }
         public SaveGame CurrentGame { get; }
 
         void RestorePreviousRightContent();
@@ -21,6 +22,9 @@ namespace PathOfTheInfiniteCore.States
         Task BeginStoryPageAsync();
         Task UpdateStoryTurnAsync(int turn);
         Task AppendStoryAsync(string token);
+        Task ShowBookResultAsync(BookEndInfo info, CancellationToken ct = default);
+        Task<CharacterSheet> ShowCharacterBuilderAsync(SaveGame game, int bonusPoints, bool bonusAbility, bool requiresRoll, CancellationToken ct = default);
+        Task ShowHealthChangeAsync(int delta, CancellationToken ct = default);
         Task ShowChoicesAsync(ChoiceState state);
         Task<BattleResult> ShowBattleAsync(BattleState state, Func<bool, CancellationToken, Task<BattleRound>> resolveRound, CancellationToken ct = default);
         Task ShowShopAsync(ShopState state, Func<InventoryItem, Task> buy, Func<InventoryItem, Task> sell, CancellationToken ct = default);

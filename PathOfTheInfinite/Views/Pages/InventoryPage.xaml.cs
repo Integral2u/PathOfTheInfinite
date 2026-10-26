@@ -43,7 +43,8 @@ namespace PathOfTheInfinite.Views.Pages
                 var active = _game.CharacterSheet.ActiveBuffs.FirstOrDefault(buff =>
                     buff.Source.Equals(item.Name, StringComparison.InvariantCultureIgnoreCase));
                 var buffText = usable
-                    ? "  " + string.Join(", ", item.Buffs!.Select(b => $"+{b.BuffStatAmount} {b.Name} ({b.BuffStatTurns} turns)"))
+                    ? "  " + string.Join(", ", item.Buffs!.Select(b =>
+                        $"+{b.BuffStatAmount} {b.Name} ({(b.BuffStatTurns <= 0 ? "instant" : $"{b.BuffStatTurns} turns")})"))
                     : string.Empty;
                 var activeText = active is null
                     ? string.Empty

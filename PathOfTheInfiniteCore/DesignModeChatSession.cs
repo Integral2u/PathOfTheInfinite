@@ -163,11 +163,18 @@ namespace PathOfTheInfiniteCore
             "RESOLVE" => "You move carefully, and the way ahead is clear.",
             "NARRATE" => "The attempt succeeds, though not without cost.",
             "BATTLE" => "Steel meets claw. The exchange is brief and brutal.",
+            "AFTER" => "The enemy is down. The road waits.",
             _ => string.Empty
         };
 
         private string SceneProse()
-            => ChoiceScenarios.All[StoryEngine.SaveGame.Turn % ChoiceScenarios.All.Count].Scene;
+            => ChoiceScenarios.All[NextSceneIndex() % ChoiceScenarios.All.Count].Scene;
+
+        private int CurrentSceneIndex()
+            => Math.Max(0, StoryEngine.SaveGame.StorySegments.Count(segment => segment.Kind == "scene") - 1);
+
+        private int NextSceneIndex()
+            => StoryEngine.SaveGame.StorySegments.Count(segment => segment.Kind == "scene");
 
         private string ProseFor(string phase) => phase switch
         {
@@ -175,6 +182,7 @@ namespace PathOfTheInfiniteCore
             "RESOLVE" => "You move carefully, and the way ahead is clear.",
             "NARRATE" => "The attempt succeeds, though not without cost. You steady yourself and look for the next way forward.",
             "BATTLE" => "Steel meets claw. The exchange is brief and brutal.",
+            "AFTER" => "The enemy is down. The road waits.",
             "REWARD" => "The path opens, and something within you sharpens.",
             _ when AgentWriter == AgentTypes.Compactor => "The story so far: the traveller approached the watchtower, overcame a guardian, and found a market beyond the ridge.",
             _ => "The scene shifts, and the next choice waits."
@@ -201,7 +209,7 @@ namespace PathOfTheInfiniteCore
                 case "CHOOSE":
                     toolName = "present_choices";
                     var set = _choiceSet++;
-                    var scenario = ChoiceScenarios.All[StoryEngine.SaveGame.Turn % ChoiceScenarios.All.Count];
+                    var scenario = ChoiceScenarios.All[CurrentSceneIndex() % ChoiceScenarios.All.Count];
                     var ids = new JsonArray();
                     var labels = new JsonArray();
                     var actionTypes = new JsonArray();
@@ -226,12 +234,15 @@ namespace PathOfTheInfiniteCore
                     return true;
 
                 case "RESOLVE":
-                    if (input.Contains("Sneak past", StringComparison.OrdinalIgnoreCase))
+                    if (input.Contains("Sneak past", StringComparison.OrdinalIgnoreCase)
+                        || input.Contains("Try to talk it down", StringComparison.OrdinalIgnoreCase))
                     {
                         toolName = "request_check";
                         arguments = new JsonObject
                         {
-                            ["stat"] = "Skill",
+                            ["stat"] = input.Contains("Try to talk it down", StringComparison.OrdinalIgnoreCase)
+                                ? "Persuade"
+                                : "Skill",
                             ["difficulty"] = 15
                         };
                         return true;
@@ -245,6 +256,19 @@ namespace PathOfTheInfiniteCore
                     {
                         ["stat"] = "Skill",
                         ["difficulty"] = 9
+                    };
+                    return true;
+
+                case "AFTER":
+                    toolName = "present_choices";
+                    var afterSet = _choiceSet++;
+                    arguments = new JsonObject
+                    {
+                        ["prompt"] = "The foe is down. What now?",
+                        ["ids"] = new JsonArray($"continue-{afterSet}", $"search-{afterSet}"),
+                        ["labels"] = new JsonArray("Continue along the road", "Search the fallen foe"),
+                        ["actionTypes"] = new JsonArray("story", "chance"),
+                        ["details"] = new JsonArray("", "reward|ReachTarget|12|2|Luck")
                     };
                     return true;
 
@@ -278,7 +302,8 @@ namespace PathOfTheInfiniteCore
                     var sneakResolved = input.Contains("Player chose: Sneak past", StringComparison.OrdinalIgnoreCase)
                         && (resultText.Contains("You win", StringComparison.OrdinalIgnoreCase)
                             || resultText.Contains("success", StringComparison.OrdinalIgnoreCase));
-                    var talkResolved = input.Contains("Player chose: Try to talk it down", StringComparison.OrdinalIgnoreCase);
+                    var talkResolved = input.Contains("Player chose: Try to talk it down", StringComparison.OrdinalIgnoreCase)
+                        && resultText.Contains("success", StringComparison.OrdinalIgnoreCase);
 
                     toolName = "relay_summary";
                     arguments = new JsonObject

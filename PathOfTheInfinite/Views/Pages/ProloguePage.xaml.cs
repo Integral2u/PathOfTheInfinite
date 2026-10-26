@@ -30,6 +30,13 @@ namespace PathOfTheInfinite.Views.Pages
             CharacterLevel.Text = $"Book {StoryHelpers.IntToRoman(currentGame.CharacterSheet.Level+1)} Prologue";
             Loaded += async (_, _) => await StreamStoryPageAsync(currentGame.Prologue);
         }
+
+        public ProloguePage(string title, string text)
+        {
+            InitializeComponent();
+            CharacterLevel.Text = title;
+            Loaded += async (_, _) => await StreamStoryPageAsync(text);
+        }
         private async Task StreamStoryPageAsync(string text)
         {
             if (string.IsNullOrEmpty(text)) return;

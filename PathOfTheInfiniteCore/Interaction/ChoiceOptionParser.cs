@@ -82,10 +82,8 @@ namespace PathOfTheInfiniteCore.Interaction
             var parts = Split(detail);
             var name = parts.Count > 0 && !string.IsNullOrWhiteSpace(parts[0]) ? parts[0].Trim() : "Unknown Foe";
             var enemyType = parts.Count > 1 && !string.IsNullOrWhiteSpace(parts[1]) ? parts[1].Trim() : "humanoid";
-            int? stamina = parts.Count > 2 && int.TryParse(parts[2], out var s) ? s : null;
-            int? skill = parts.Count > 3 && int.TryParse(parts[3], out var k) ? k : null;
-            var image = parts.Count > 4 && !string.IsNullOrWhiteSpace(parts[4]) ? parts[4].Trim() : null;
-            return new BattleAction(new EnemySpec(name, enemyType, stamina, skill, image));
+            var image = parts.Count > 2 && !string.IsNullOrWhiteSpace(parts[2]) ? parts[2].Trim() : null;
+            return new BattleAction(new EnemySpec(name, enemyType, image));
         }
 
         private static ShopAction ParseShop(string? detail)

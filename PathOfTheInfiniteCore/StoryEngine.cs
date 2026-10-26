@@ -36,11 +36,12 @@ namespace PathOfTheInfiniteCore
         private string _turnContext = string.Empty;
         private string _pendingOutcome = string.Empty;
         private bool _adventureEnded;
+        private bool _postActionPending;
 
         private static readonly Func<string, JsonObject, CancellationToken, Task<ToolRequestResult>> ReturnToCaller =
             static (_, _, _) => Task.FromResult(ToolRequestResult.ReturnToCaller());
 
-        private sealed record StoryInput(ChoiceOption? Choice, string? Prompt);
+        private sealed record StoryInput(ChoiceOption? Choice, string? Prompt, string? CompleteOutcome = null);
         private sealed record AgentTurn(string Text, JsonObject? ToolCall);
 
         private StoryArcWriterTools storyArcWriterTools;
@@ -104,6 +105,7 @@ namespace PathOfTheInfiniteCore
             GameStateView.OnBegin = () => _input.Writer.TryWrite(new StoryInput(null, null));
             GameStateView.OnChoiceSelected = choice => _input.Writer.TryWrite(new StoryInput(choice, null));
             GameStateView.ContinueWithPrompt = prompt => _input.Writer.TryWrite(new StoryInput(null, prompt));
+            GameStateView.OnTestCompleteRequested = outcome => _input.Writer.TryWrite(new StoryInput(null, null, outcome));
             GameStateView.SetStartView();
 
             try
@@ -118,6 +120,11 @@ namespace PathOfTheInfiniteCore
             while (!ct.IsCancellationRequested)
             {
                 var input = await _input.Reader.ReadAsync(ct);
+                if (!string.IsNullOrWhiteSpace(input.CompleteOutcome))
+                {
+                    await CompleteBookForTestingAsync(input.CompleteOutcome, ct);
+                    continue;
+                }
                 if (input.Choice is not null)
                 {
                     await HandleChoiceAsync(input.Choice, ct);
@@ -192,13 +199,83 @@ namespace PathOfTheInfiniteCore
                 .Select(option => option.Action)
                 .OfType<BattleAction>()
                 .FirstOrDefault();
+            options = ApplyPendingBattleAvailability(options);
 
             return new ChoiceState { Prompt = prompt, Options = options };
         }
 
+        private List<ChoiceOption> ApplyPendingBattleAvailability(List<ChoiceOption> options)
+        {
+            if (SaveGame.PendingBattle is null)
+                return options;
+
+            return options
+                .Select(option => ChoiceRules.For(option.ActionType).CanResolvePendingBattle
+                    ? option
+                    : option with { Enabled = false })
+                .ToList();
+        }
+
+        private async Task PresentAfterActionChoicesAsync(string result, CancellationToken ct)
+        {
+            SaveGame.CurrentState = InteractionState.GENERATING;
+            var session = GetDungeonMaster(false);
+            var baseSnapshot = _dungeonMasterBase ??= CreateBase(session);
+            var prompt = Phase("AFTER", $"""
+                Scene:
+                {_lastScene}
+
+                Just resolved:
+                {result}
+
+                Present the choices that follow this outcome. Include at least Continue.
+                Do not narrate the next scene. A chance outcome is relayed to the story writer.
+                """);
+            var turn = await InvokeAgentAsync(session, baseSnapshot, prompt, appendToStory: false, ct);
+            var options = ReadChoiceOptions(turn.ToolCall, "present_choices");
+            options = options
+                .Where(option => ChoiceRules.For(option.ActionType).Consume != ConsumeScope.Book
+                    || !SaveGame.UsedOneShotChoices.Contains(option.Id))
+                .ToList();
+            if (options.Any(option => option.ActionType == ActionType.Battle))
+                options = options.Where(option => option.ActionType != ActionType.Chance).ToList();
+            if (options.Count == 0)
+                options = [new ChoiceOption("continue", "Continue", new StoryAction())];
+            if (!options.Any(option => option.ActionType == ActionType.Story
+                    && option.Label.Contains("continue", StringComparison.OrdinalIgnoreCase)))
+            {
+                options.Insert(0, new ChoiceOption("continue", "Continue", new StoryAction()));
+            }
+
+            var promptText = turn.ToolCall?["arguments"] is JsonObject args
+                ? ReadString(args, "prompt") ?? "What now?"
+                : "What now?";
+
+            SaveGame.PendingBattle = options
+                .Where(option => ChoiceRules.For(option.ActionType).StartsPendingBattle)
+                .Select(option => option.Action)
+                .OfType<BattleAction>()
+                .FirstOrDefault();
+            options = ApplyPendingBattleAvailability(options);
+
+            SaveGame.CurrentState = InteractionState.CHOICE;
+            SaveGame.ChoiceState = new ChoiceState { Prompt = promptText, Options = options };
+            await GameStateView.ShowChoicesAsync(SaveGame.ChoiceState);
+            SaveGame.Save(SaveGame.AutoSaveFile, out _);
+        }
+
         private async Task HandleChoiceAsync(ChoiceOption choice, CancellationToken ct)
         {
+            if (!choice.Enabled)
+            {
+                SaveGame.CurrentState = InteractionState.CHOICE;
+                if (SaveGame.ChoiceState is not null)
+                    await GameStateView.ShowChoicesAsync(SaveGame.ChoiceState);
+                return;
+            }
+
             _adventureEnded = false;
+            _postActionPending = false;
             var rule = ChoiceRules.For(choice.ActionType);
             var storyAction = rule.CreatesStoryPage;
             var sideVisit = rule.Consume == ConsumeScope.None;
@@ -232,7 +309,11 @@ namespace PathOfTheInfiniteCore
 
             if (takesTurn)
             {
+                var healthBefore = SaveGame.CharacterSheet.Health;
                 _turnContext = _logic.EndTurn(this, choice.Label);
+                var healthLost = healthBefore - SaveGame.CharacterSheet.Health;
+                if (healthLost > 0)
+                    _ = GameStateView.ShowHealthChangeAsync(-healthLost, ct);
                 if (storyAction)
                     await GameStateView.UpdateStoryTurnAsync(SaveGame.Turn);
             }
@@ -243,22 +324,8 @@ namespace PathOfTheInfiniteCore
 
             SaveGame.Story.AddBeat(takesTurn ? $"Turn {SaveGame.Turn}: {choice.Label}" : choice.Label);
 
-            if (takesTurn && SaveGame.CharacterSheet.Stamina <= 0)
-            {
-                _pendingOutcome = "death";
-                var ending = "Your stamina is spent. The adventure ends here.";
-                SaveGame.Story.AddBeat(ending);
-                SaveGame.StorySegments.Add(new StorySegment
-                {
-                    Text = ending,
-                    Kind = "epilogue",
-                    Turn = SaveGame.Turn,
-                    Book = SaveGame.CharacterSheet.Level + 1
-                });
-                await GameStateView.AppendStoryAsync(ending + " ");
-                await FinishAsync(ending, ct);
+            if (await EndByDeathAsync(ct))
                 return;
-            }
 
             if (sideVisit)
             {
@@ -296,9 +363,38 @@ namespace PathOfTheInfiniteCore
                 return;
             }
 
+            if (choice.ActionType == ActionType.Battle)
+            {
+                await PresentAfterActionChoicesAsync(result, ct);
+                return;
+            }
+
             var relay = await RunConsequenceLoopAsync(choice, result, ct);
             _lastResult = relay;
             SaveGame.Story.AddBeat(relay);
+
+            if (_postActionPending)
+            {
+                SaveGame.StorySegments.Add(new StorySegment
+                {
+                    Text = relay,
+                    Kind = "result",
+                    Turn = SaveGame.Turn,
+                    Book = SaveGame.CharacterSheet.Level + 1
+                });
+            }
+
+            if (await EndByDeathAsync(ct))
+                return;
+
+            if (_postActionPending)
+            {
+                _postActionPending = false;
+                SaveGame.CharacterSheet.TickBuffs();
+                SaveGame.Save(SaveGame.AutoSaveFile, out _);
+                await PresentAfterActionChoicesAsync(relay, ct);
+                return;
+            }
 
             if (_adventureEnded)
             {
@@ -378,8 +474,8 @@ namespace PathOfTheInfiniteCore
                 Name = action.Enemy.Name,
                 Type = action.Enemy.Type,
                 Image = ResolveMonsterImage(action.Enemy.Image, action.Enemy.Name, action.Enemy.Type),
-                Skill = action.Enemy.Skill ?? generated.Skill,
-                Stamina = action.Enemy.Stamina ?? generated.Stamina
+                Skill = generated.Skill,
+                Stamina = generated.Stamina
             };
             enemy.StartSkill = enemy.Skill;
             enemy.StartStamina = enemy.Stamina;
@@ -553,7 +649,7 @@ namespace PathOfTheInfiniteCore
             {
                 var baseItem = catalogue.FirstOrDefault(i => i.Name.Equals(item.Name, StringComparison.InvariantCultureIgnoreCase));
                 stock.Add(baseItem is null
-                    ? new InventoryItem(item.Name, item.Cost, false, null)
+                    ? new InventoryItem(item.Name, Math.Max(1, item.Cost), false, null)
                     : new InventoryItem(item.Name, baseItem.Cost, baseItem.Discard, baseItem.Buffs));
             }
 
@@ -592,6 +688,7 @@ namespace PathOfTheInfiniteCore
             sheet.Inventory.Remove(owned);
             var price = Math.Max(1, item.Cost / 2);
             sheet.Gold += price;
+            state.Stock.Add(new InventoryItem(owned.Name, price, owned.Discard, owned.Buffs));
             state.Purchases.Add($"Sold {item.Name} for {price}g");
             return Task.CompletedTask;
         }
@@ -625,13 +722,158 @@ namespace PathOfTheInfiniteCore
             return new InteractionOutcome(result, Ended: true);
         }
 
-        private Task FinishAsync(string result, CancellationToken ct)
+        private async Task CompleteBookForTestingAsync(string outcome, CancellationToken ct)
         {
-            ArchiveCurrentBook(_pendingOutcome);
+            _adventureEnded = false;
+            _pendingOutcome = outcome;
+            var ending = IsVictoryOutcome(outcome)
+                ? "The adventure is concluded successfully (test)."
+                : "The adventure is concluded as a failure (test).";
+            SaveGame.Story.AddBeat(ending);
+            SaveGame.StorySegments.Add(new StorySegment
+            {
+                Text = ending,
+                Kind = "epilogue",
+                Turn = SaveGame.Turn,
+                Book = SaveGame.CharacterSheet.Level + 1
+            });
+            await GameStateView.AppendStoryAsync(ending + " ");
+            await FinishAsync(ending, ct);
+        }
+
+        private async Task<bool> EndByDeathAsync(CancellationToken ct)
+        {
+            if (SaveGame.CharacterSheet.Stamina > 0)
+                return false;
+
+            _pendingOutcome = "death";
+            var ending = "Your stamina is spent. The adventure ends here.";
+            SaveGame.Story.AddBeat(ending);
+            SaveGame.StorySegments.Add(new StorySegment
+            {
+                Text = ending,
+                Kind = "epilogue",
+                Turn = SaveGame.Turn,
+                Book = SaveGame.CharacterSheet.Level + 1
+            });
+            await GameStateView.AppendStoryAsync(ending + " ");
+            await FinishAsync(ending, ct);
+            return true;
+        }
+
+        private async Task FinishAsync(string result, CancellationToken ct)
+        {
+            var outcome = string.IsNullOrWhiteSpace(_pendingOutcome) ? "ended" : _pendingOutcome;
+            var victory = IsVictoryOutcome(outcome);
+            var bookNumber = SaveGame.CharacterSheet.Level + 1;
+            var goldAtEnd = SaveGame.CharacterSheet.Gold;
+            var bonusPoints = victory ? GameLogic.ExtraPlayerPointsPerBook : 0;
+            var summary = string.IsNullOrWhiteSpace(result)
+                ? $"The adventure concludes: {outcome}."
+                : result;
+
+            ArchiveCurrentBook(outcome);
+            var bonusAbility = SaveGame.BonusAbilityAvailable;
+            SaveGame.CharacterSheet.Gold = victory
+                ? goldAtEnd + GameLogic.StartingGold
+                : GameLogic.StartingGold;
             _pendingOutcome = string.Empty;
+            SaveGame.CurrentState = InteractionState.EPILOGUE;
+            SaveGame.Save(SaveGame.AutoSaveFile, out _);
+
+            var info = new BookEndInfo(
+                bookNumber,
+                outcome,
+                summary,
+                victory,
+                bonusPoints,
+                bonusAbility,
+                SaveGame.CharacterSheet.Gold);
+            await GameStateView.ShowBookResultAsync(info, ct);
+
+            var sheet = await GameStateView.ShowCharacterBuilderAsync(SaveGame, bonusPoints, bonusAbility, victory, ct);
+            sheet.EditMode = false;
+            sheet.CommitBaseStats();
+            SaveGame.CharacterSheet = sheet;
+            SaveGame.BonusStatRollAvailable = false;
+            SaveGame.BonusAbilityAvailable = false;
+            SaveGame.BookStart = CaptureBookStart();
+            SaveGame.Save(SaveGame.AutoSaveFile, out _);
+
+            await StartNextBookAsync(ct);
+        }
+
+        private static bool IsVictoryOutcome(string? outcome)
+        {
+            if (string.IsNullOrWhiteSpace(outcome)) return false;
+            var value = outcome.Trim();
+            return value.Equals("victory", StringComparison.OrdinalIgnoreCase)
+                || value.Equals("success", StringComparison.OrdinalIgnoreCase)
+                || value.Equals("win", StringComparison.OrdinalIgnoreCase)
+                || value.Equals("won", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private async Task StartNextBookAsync(CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
             SaveGame.CurrentState = InteractionState.PROLOGUE;
             SaveGame.Save(SaveGame.AutoSaveFile, out _);
-            return Task.CompletedTask;
+
+            var loader = await GameStateView.SetLoadingView();
+            IProgress<float> progress = new Progress<float>(loader.SetProgress);
+
+            await DisposeAgentsForNewBookAsync();
+            _lastScene = string.Empty;
+            _lastResult = string.Empty;
+            _turnContext = string.Empty;
+            _adventureEnded = false;
+            _postActionPending = false;
+
+            if (!BuildCaches(false, CancellationToken, progress, out var errors))
+            {
+                await Interface.ShowDialog("Error", string.Join(Environment.NewLine, errors), DialogOptions.OK);
+                CancellationToken.Cancel();
+                return;
+            }
+
+            _dungeonMasterBase = null;
+            _checkNarratorBase = null;
+            _battleNarratorBase = null;
+            GameStateView.SetStartView();
+            SaveGame.Save(SaveGame.AutoSaveFile, out _);
+        }
+
+        private async Task DisposeAgentsForNewBookAsync()
+        {
+            if (StoryArcWriter is not null)
+            {
+                await StoryArcWriter.DisposeAsync();
+                StoryArcWriter = null;
+            }
+            if (DungeonMaster is not null)
+            {
+                await DungeonMaster.DisposeAsync();
+                DungeonMaster = null;
+            }
+            if (CheckNarrator is not null)
+            {
+                await CheckNarrator.DisposeAsync();
+                CheckNarrator = null;
+            }
+            if (BattleNarrator is not null)
+            {
+                await BattleNarrator.DisposeAsync();
+                BattleNarrator = null;
+            }
+            if (Compactor is not null)
+            {
+                await Compactor.DisposeAsync();
+                Compactor = null;
+            }
+
+            _dungeonMasterBase = null;
+            _checkNarratorBase = null;
+            _battleNarratorBase = null;
         }
 
         private void ArchiveCurrentBook(string outcome)
@@ -657,18 +899,20 @@ namespace PathOfTheInfiniteCore
             }
 
             var sheet = SaveGame.CharacterSheet;
-            var victory = outcome.Equals("victory", StringComparison.OrdinalIgnoreCase);
+            var victory = IsVictoryOutcome(outcome);
             if (victory)
             {
                 sheet.ActiveBuffs.Clear();
-                sheet.Health = sheet.BaseHealth;
-                sheet.Stamina = sheet.BaseStamina;
+                sheet.ResetBaseStata();
                 SaveGame.BonusStatRollAvailable = true;
-                SaveGame.BonusAbilityAvailable = number > 1;
+                SaveGame.BonusAbilityAvailable = CharacterHelper.GetAbilitesFor(sheet.Class)
+                    .Any(ability => !sheet.HasAbility(ability));
             }
             else
             {
                 RestoreBookStart();
+                sheet.Inventory.Clear();
+                sheet.ConsumedItems.Clear();
                 SaveGame.BonusStatRollAvailable = false;
                 SaveGame.BonusAbilityAvailable = false;
             }
@@ -751,7 +995,8 @@ namespace PathOfTheInfiniteCore
                 {
                     case "begin_combat" when args is not null:
                         result = await RunBattleFromArgsAsync(args, ct);
-                        continue;
+                        _postActionPending = true;
+                        return result;
                     case "start_chance" when args is not null:
                         result = await RunChanceFromArgsAsync(args, ct);
                         continue;
@@ -781,8 +1026,6 @@ namespace PathOfTheInfiniteCore
             var enemy = new EnemySpec(
                 ReadString(args, "name") ?? "Unknown Foe",
                 ReadString(args, "type") ?? "humanoid",
-                ReadInt(args, "stamina"),
-                ReadInt(args, "skill"),
                 ReadString(args, "image"));
             var outcome = await RunBattleAsync(new BattleAction(enemy), ct);
             SaveGame.PendingBattle = null;
@@ -840,9 +1083,13 @@ namespace PathOfTheInfiniteCore
         {
             var target = TargetTurns;
             var warning = Math.Max(1, target - GameLogic.EndingWarningTurns);
+            var hardEnd = target + GameLogic.EndingGraceTurns;
+
+            if (SaveGame.Turn >= hardEnd)
+                return $"[ENDING] Turn {SaveGame.Turn}/{target}. The story must reach its conclusion now. Call end_adventure.";
 
             if (SaveGame.Turn >= target)
-                return $"[ENDING] Turn {SaveGame.Turn}/{target}. The story must reach its conclusion now. Call end_adventure.";
+                return $"[ENDING-WARNING] Turn {SaveGame.Turn}/{target}. The target has been reached. Wrap up the current arc and finish the story within {hardEnd - SaveGame.Turn} more turn(s).";
 
             if (SaveGame.Turn >= warning)
                 return $"[ENDING-WARNING] Turn {SaveGame.Turn}/{target}. The story is nearing its conclusion. Begin steering toward a final outcome.";
@@ -961,7 +1208,7 @@ namespace PathOfTheInfiniteCore
         private static string DescribeAction(ChoiceAction action) => action switch
         {
             CheckAction check => $"{check.Stat}|{check.Difficulty}",
-            BattleAction battle => $"{battle.Enemy.Name}|{battle.Enemy.Type}|{battle.Enemy.Stamina}|{battle.Enemy.Skill}",
+            BattleAction battle => $"{battle.Enemy.Name}|{battle.Enemy.Type}|{battle.Enemy.Image}",
             ShopAction shop => $"{shop.Shop.Name}|{string.Join(";", shop.Shop.Items.Select(i => $"{i.Name}:{i.Cost}"))}",
             ChanceAction chance => $"{chance.Game.Type}|{chance.Game.Target}|{chance.Game.MaxRolls}|{chance.Game.PlayerStat}",
             EndAction end => end.Outcome,
@@ -1351,10 +1598,7 @@ namespace PathOfTheInfiniteCore
 
         public async ValueTask DisposeAsync()
         {
-            if (StoryArcWriter is not null) await StoryArcWriter.DisposeAsync();
-            if (DungeonMaster is not null) await DungeonMaster.DisposeAsync();
-            if (CheckNarrator is not null) await CheckNarrator.DisposeAsync();
-            if (BattleNarrator is not null) await BattleNarrator.DisposeAsync();
+            await DisposeAgentsForNewBookAsync();
         }
     }
 }

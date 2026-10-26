@@ -9,11 +9,21 @@
         <Viewbox Stretch="Uniform">
             <Grid Width="1408" Height="768" Background="Black">
                 <Image Source="/States/Blank.png" Stretch="Fill" Width="1408" Height="768" />
+
+                <StackPanel x:Name="TestBookControls"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            Margin="0,20,20,0"
+                            Visibility="Collapsed">
+                    <controls:SimpleButton x:Name="TestSuccessButton" Text="TEST SUCCESS" OnClick="TestSuccess_Click"/>
+                    <controls:SimpleButton x:Name="TestFailureButton" Text="TEST FAILURE" OnClick="TestFailure_Click"/>
+                </StackPanel>
                 
-                <Grid Margin="180,100,0,0">
+                <Grid Margin="180,110,0,0">
                     
-                    <ContentControl x:Name="LeftPageA"  Width="500" Height="500" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-                    <ContentControl x:Name="LeftPageB" Width="500" Height="500" HorizontalAlignment="Left" VerticalAlignment="Top">
+                    <ContentControl x:Name="LeftPageA"  Width="500" Height="480" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                    <ContentControl x:Name="LeftPageB" Width="500" Height="480" HorizontalAlignment="Left" VerticalAlignment="Top">
                         <!-- <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="auto"/>
@@ -38,7 +48,7 @@
                 <ContentControl x:Name="RightPageA" Margin="720,100,0,0" Width="500" Height="580" HorizontalAlignment="Left" VerticalAlignment="Top"/>
                 <ContentControl x:Name="RightPageB" Margin="720,100,0,0" Width="500" Height="580" HorizontalAlignment="Left" VerticalAlignment="Top"/>
 
-                <Grid x:Name="LeftPageNavigation" Margin="180,500,0,0" Height="80" Width="500" Visibility="Collapsed" HorizontalAlignment="Left">
+                <Grid x:Name="LeftPageNavigation" Margin="180,545,0,0" Height="80" Width="500" Visibility="Visible" HorizontalAlignment="Left">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <controls:ImageButton x:Name="StoryButton" Height="75" Source="/Assets/Icons/Story.png" OnClick="StoryButton_Click"/>
                         <controls:ImageButton x:Name="CharacterButton" Height="75" Source="/Assets/Icons/Character.png" OnClick="CharacterButton_Click"/>
@@ -48,6 +58,20 @@
                         <controls:ImageButton x:Name="ExitButton" Height="70" Source="/Assets/Icons/No.png" OnClick="ExitButton_Click"/>
                     </StackPanel>
                 </Grid>
+                <Popup x:Name="HealthAlertPopup"
+                       PlacementTarget="{Binding ElementName=CharacterButton}"
+                       Placement="Top"
+                       AllowsTransparency="True"
+                       StaysOpen="True"
+                       IsHitTestVisible="False">
+                    <Border x:Name="HealthAlertBorder" Background="#B33A2B" CornerRadius="4" Padding="9,4">
+                        <TextBlock x:Name="HealthAlertText"
+                                   Text="-1 Health (Hungry)"
+                                   Foreground="White"
+                                   FontFamily="Georgia"
+                                   FontSize="18"/>
+                    </Border>
+                </Popup>
             </Grid>
         </Viewbox>
     </Grid>

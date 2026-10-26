@@ -6,10 +6,10 @@ This is the shared reference for `ChoiceRules`, `ChoiceScenarios`, the StoryEngi
 
 | ActionType | Turn rule | Consume scope | Starts pending battle | Can resolve battle | Creates story page | Notes |
 |---|---|---|---|---|---|---|
-| `Story` | `Always` | `ChoiceSet` | no | yes | yes | Narrated action or dialogue. |
+| `Story` | `Always` | `ChoiceSet` | no | no | yes | Narrated action or dialogue. Inactive while a battle is pending. |
 | `Check` | `OnSuccess` | `ChoiceSet` | no | yes | yes | Skill/ability/stat test. One attempt; turn only on success. |
 | `Chance` | `Never` | `ChoiceSet` | no | no | no | Reward, trap, or contest game. Never offered with a battle. |
-| `Battle` | `Always` | `ChoiceSet` | yes | yes | no | Real fight. Pending until won, lost, or negated. |
+| `Battle` | `Never` | `ChoiceSet` | yes | yes | no | Real fight. Pending until won, lost, or negated. Present post-battle choices including Continue. |
 | `Shop` | `Never` | `None` | no | no | no | Side visit; revisitable; returns to the same choices. |
 | `End` | `Always` | `Book` | no | no | yes | Ends and archives the book. |
 
@@ -18,15 +18,16 @@ This is the shared reference for `ChoiceRules`, `ChoiceScenarios`, the StoryEngi
 ## Compatibility
 
 - A battle and a chance must never appear in the same choice set.
-- A battle encounter can be resolved by winning the fight, by a successful `Check`/`Story` action that the DM relays with `encounterResolved: true`, or by another action the DM judges as avoiding it.
+- A battle encounter can be resolved by winning the fight or by a successful `Check` that the DM relays with `encounterResolved: true`. While a battle is pending, only `Battle` and `Check` options remain active; `Story`, `Chance`, `Shop`, and `End` options are disabled.
 - Only shops are revisitable. All other options are consumed from the current choice set when selected.
 - `ConsumeScope.Book` is for genuinely permanent one-shots; normal story/check/chance/battle options use `ChoiceSet`.
 
 ## Turn behavior
 
-- `Story` and `Battle` always consume a turn.
+- `Story` and `End` always consume a turn.
 - `Check` consumes a turn only on success, and the StoryPage heading updates after the check resolves.
-- `Chance` and `Shop` do not consume a turn.
+- `Battle`, `Chance`, and `Shop` do not consume a turn.
+- A battle does not write the next scene. This applies whether the player chose a battle option or the DM started one with `begin_combat`. When it ends, the DM presents post-action choices and at least a `Continue` story option; selecting that continues the story and consumes a turn.
 - A chance that should drive the story forward is currently a per-action limitation; if a future chance must consume a turn, it needs a per-option override or a separate action type.
 
 ## Scene archetypes
@@ -42,10 +43,11 @@ This is the shared reference for `ChoiceRules`, `ChoiceScenarios`, the StoryEngi
 ## Pending encounters
 
 1. A `Battle` option sets `SaveGame.PendingBattle`.
-2. Non-resolving actions resolve normally but do not advance the story while the battle is pending.
-3. The DM passes `encounterResolved: true` in `relay_summary` when a check, chance, or story action actually avoided or defeated the encounter.
+2. Only `Battle` and `Check` options that can resolve the battle remain active; `Story`, `Chance`, `Shop`, and `End` options are disabled.
+3. A successful `Check` can clear the pending encounter when the DM passes `encounterResolved: true` in `relay_summary`.
 4. Completing the battle clears the pending encounter.
-5. The same encounter choices are re-presented without the consumed action.
+5. A chance is never offered while a battle is pending.
+6. After a battle, the DM presents post-action choices (including at least `Continue`) instead of writing the next scene. Selecting `Continue` runs the normal story beat.
 
 ## Chance detail format
 

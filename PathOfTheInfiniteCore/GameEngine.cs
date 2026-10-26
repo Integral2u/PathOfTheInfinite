@@ -46,6 +46,105 @@ namespace PathOfTheInfiniteCore
             }).Start();
         }
 
+        public void ConfigureForSimulation(AppSettings settings) => AppSettings = settings;
+
+        public bool LoadModelsForSimulation(IProgress<float>? progress, CancellationToken ct, out string[] errors)
+        {
+            var errorList = new List<string>();
+            if (AppSettings is null)
+            {
+                errors = ["AppSettings is not configured."];
+                return false;
+            }
+
+            var paths = new Dictionary<string, string>();
+            foreach (var agentType in Enum.GetValues<AgentTypes>())
+            {
+                var agent = AppSettings.GetAgentOptions(agentType);
+                if (agent?.ModelPath is null || !File.Exists(agent.ModelPath)) continue;
+                paths.TryAdd(Path.GetFileName(agent.ModelPath).ToLowerInvariant(), agent.ModelPath);
+            }
+
+            if (paths.Count == 0)
+            {
+                errors = ["No model files found in AppSettings."];
+                return false;
+            }
+
+            foreach (var key in Models.Keys.ToList())
+            {
+                Models[key].Dispose();
+                Models.Remove(key);
+            }
+
+            var index = 0f;
+            var count = paths.Count;
+            foreach (var (name, path) in paths)
+            {
+                try
+                {
+                    ct.ThrowIfCancellationRequested();
+                    progress?.Report(index / count);
+
+                    var fmt = path.EndsWith("gguf", StringComparison.InvariantCultureIgnoreCase)
+                        ? ModelFormat.Gguf
+                        : path.EndsWith("smm", StringComparison.InvariantCultureIgnoreCase)
+                            ? ModelFormat.Smm
+                            : (ModelFormat?)null;
+                    if (fmt is null)
+                    {
+                        errorList.Add($"{name}: unsupported model format.");
+                        index++;
+                        continue;
+                    }
+
+                    var metaHelper = ModelFormatHelpers.GetModelMetaHelperFor(fmt.Value);
+                    metaHelper.Load(path, null, out ModelMetaData meta, out ModelConfig modelConfig, out Tokenizer? tokenizer);
+                    if (tokenizer is null)
+                    {
+                        errorList.Add($"{name}: missing tokenizer.");
+                        index++;
+                        continue;
+                    }
+
+                    var sharpConfig = modelConfig.ForModel();
+                    var mapping = new MappingBuilder(sharpConfig.ResolvedHardware)
+                        .ApplyPreset(sharpConfig)
+                        .ApplyQuantPreset(sharpConfig)
+                        .Build();
+                    var qOps = QuantizationFactory.Create(mapping);
+                    var formatter = ChatPromptFormatterFactory.Create(meta, tokenizer);
+                    var weights = ModelFactory.CreateWeights(modelConfig, sharpConfig, qOps, path, LoadMode.Full);
+                    try
+                    {
+                        weights.InitializeWeights(new Progress<float>(p =>
+                            progress?.Report((index + p * 0.8f) / count)), ct);
+                        var model = ModelFactory.CreateTransformer(weights, sharpConfig, mapping);
+                        Models[name] = new ModelData(model, weights, meta, tokenizer, formatter);
+                    }
+                    catch
+                    {
+                        weights.Dispose();
+                        throw;
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    errorList.Add($"{name}: {ex.Message}");
+                }
+
+                index++;
+            }
+
+            progress?.Report(1f);
+            errors = [.. errorList];
+            return errorList.Count == 0 && Models.Count > 0;
+        }
+
         private bool ValidateModels()
         {
             if (DesignMode) return true;

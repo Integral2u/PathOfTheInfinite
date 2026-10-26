@@ -40,9 +40,9 @@ namespace PathOfTheInfiniteCore.Interaction
                 "The goblin blocks the road. What do you do?",
                 "A goblin blocks the road, spear lowered. Behind it, the path narrows between mossy stones.",
                 [
-                    new("fight", "Fight the goblin", ActionType.Battle, "Goblin|humanoid|12|4|Goblin"),
+                    new("fight", "Fight the goblin", ActionType.Battle, "Goblin|humanoid|Goblin"),
                     new("sneak", "Sneak past", ActionType.Check, "Stealth|15"),
-                    new("talk", "Try to talk it down", ActionType.Story)
+                    new("talk", "Try to talk it down", ActionType.Check, "Persuade|15")
                 ]),
 
             new(
@@ -50,7 +50,7 @@ namespace PathOfTheInfiniteCore.Interaction
                 "A market waits beside the road. What now?",
                 "Lanterns and canvas stalls mark a market at the roadside. Beyond it, the road continues into the hills.",
                 [
-                    new("market", "Visit the market", ActionType.Shop, "Market|Rope:10;Magic Key:25;Potion of Grace:20;Torch:8;Lantern:20;Map Fragment:0"),
+                    new("market", "Visit the market", ActionType.Shop, "Market|Rope:10;Magic Key:25;Potion of Grace:20;Torch:8;Lantern:20;Map Fragment:10"),
                     new("road", "Continue along the road", ActionType.Story)
                 ]),
 
@@ -75,8 +75,8 @@ namespace PathOfTheInfiniteCore.Interaction
         ];
 
         public const string PromptGuide =
-            "Vary the scene shape: a fork may offer 2-3 travel options; a blocked encounter should offer a real fight and a check-based way to avoid or talk it down; " +
+            "Vary the scene shape: a fork may offer 2-3 travel options; a blocked encounter should offer a real fight and check-based ways to avoid or talk it down; " +
             "a market should offer a visit plus moving on; treasure should offer a chance reward plus leaving it; a hazard should offer a chance or check plus a story alternative. " +
-            "Never include a chance when a battle is offered. Do not always offer every action type.";
+            "Never include a chance when a battle is offered. After a battle, present at least Continue and do not write the next scene. Do not always offer every action type.";
     }
 }

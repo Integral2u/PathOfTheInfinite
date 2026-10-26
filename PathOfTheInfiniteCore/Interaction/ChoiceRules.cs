@@ -34,9 +34,9 @@ namespace PathOfTheInfiniteCore.Interaction
                     TurnRule.Always,
                     ConsumeScope.ChoiceSet,
                     StartsPendingBattle: false,
-                    CanResolvePendingBattle: true,
+                    CanResolvePendingBattle: false,
                     CreatesStoryPage: true,
-                    PromptHint: "A narrated action or dialogue choice."),
+                    PromptHint: "A narrated action or dialogue choice. Inactive while a battle is pending."),
 
                 [ActionType.Check] = new(
                     ActionType.Check,
@@ -58,12 +58,12 @@ namespace PathOfTheInfiniteCore.Interaction
 
                 [ActionType.Battle] = new(
                     ActionType.Battle,
-                    TurnRule.Always,
+                    TurnRule.Never,
                     ConsumeScope.ChoiceSet,
                     StartsPendingBattle: true,
                     CanResolvePendingBattle: true,
                     CreatesStoryPage: false,
-                    PromptHint: "A real fight. It always consumes a turn and remains pending until won, lost, or negated."),
+                    PromptHint: "A real fight. It does not consume a turn or write the next scene; after it, present choices including Continue."),
 
                 [ActionType.Shop] = new(
                     ActionType.Shop,
@@ -91,9 +91,11 @@ namespace PathOfTheInfiniteCore.Interaction
                 && !(first == ActionType.Chance && second == ActionType.Battle);
 
         public const string PromptSummary =
-            "Story and battle actions always consume a turn. Checks consume a turn only on success. " +
-            "Chances and shops do not consume a turn. Only shops are revisitable. " +
+            "Story and end actions always consume a turn. Checks consume a turn only on success. " +
+            "Battle, chance, and shop actions do not consume a turn. Only shops are revisitable. " +
+            "While a battle is pending, only battle and check options that can resolve it remain active; story, chance, shop, and end options are inactive. " +
             "A battle option starts an encounter that stays pending until fought or negated. " +
+            "A battle never writes the next scene; after it, present at least a Continue choice and let the player choose the next path. " +
             "Never offer a chance in the same choice set as a battle. Chests/treasure use chance reward actions; traps use chance trap actions; opposed games use chance contest actions.";
     }
 }

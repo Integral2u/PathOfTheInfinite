@@ -6,7 +6,7 @@
              xmlns:local="clr-namespace:PathOfTheInfinite.Views.Pages"
              xmlns:controls="clr-namespace:PathOfTheInfinite.Controls"
              mc:Ignorable="d" 
-             Height="500" Width="500" d:Background="AntiqueWhite">
+             Height="580" Width="500" d:Background="AntiqueWhite">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="auto"/>

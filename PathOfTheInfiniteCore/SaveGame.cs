@@ -20,6 +20,7 @@ namespace PathOfTheInfiniteCore
         public ShopState? ShopState { get; set; } //Container for the active chance state data
         public const string AutoSaveFile = "AutoSave.game";
         public string? SaveFile { get; set; }
+        public bool SuppressSaving { get; set; }
         public string SaveName => Path.GetFileNameWithoutExtension(string.IsNullOrWhiteSpace(SaveFile) ? AutoSaveFile : SaveFile);
         public required CharacterSheet CharacterSheet { get; set; }
         public StoryState Story { get; set; } = new();
@@ -46,6 +47,9 @@ namespace PathOfTheInfiniteCore
         public bool Save(string fileName, out string? error)
         {
             error = null;
+            if (SuppressSaving)
+                return true;
+
             try
             {
                 AppPaths.EnsureCreated();

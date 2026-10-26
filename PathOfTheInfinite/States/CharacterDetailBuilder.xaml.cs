@@ -1,4 +1,5 @@
 ﻿using PathOfTheInfinite.Controls;
+using PathOfTheInfiniteCore.Interaction;
 using PathOfTheInfiniteCore.World;
 using System;
 using System.Collections;
@@ -33,6 +34,10 @@ namespace PathOfTheInfinite.States
         public List<InventoryItem> Stock { get; set; } = [];
         private int CurrentAbility1 = 0;
         private int CurrentAbility2 = 1;
+        private bool _singleAbilityMode;
+        private bool _applyPurchasesImmediately;
+        private string[] _bookAbilityOptions = [];
+        public Action? OnCharacterChanged { get; set; }
         public CharacterDetailBuilder()
         {
             CharacterSheet = new CharacterSheet()
@@ -41,7 +46,7 @@ namespace PathOfTheInfinite.States
                 Name = "Thorgar",
                 Class = CharacterArchetype.BARBARIAN,
                 Gender = Gender.Male,
-                Gold = 30
+                Gold = GameLogic.StartingGold
             };
             ImageVariants = CharacterImageSetHelpers.GetVariantCount(CharacterSheet);
             InitializeComponent();
@@ -78,15 +83,82 @@ namespace PathOfTheInfinite.States
 
         private void CancelButton_OnClick(object sender, EventArgs e) => OnCancel?.Invoke();
 
+        public void ConfigureForBookProgress(bool bonusAbility)
+        {
+            _singleAbilityMode = true;
+            _applyPurchasesImmediately = true;
+            _bookAbilityOptions = bonusAbility
+                ? CharacterHelper.GetAbilitesFor(CharacterSheet.Class)
+                    .Where(ability => !CharacterSheet.HasAbility(ability))
+                    .ToArray()
+                : [];
+
+            DetailsGrid.Visibility = Visibility.Collapsed;
+            var showAbility = _bookAbilityOptions.Length > 0;
+            BookAbilityPanel.Visibility = showAbility ? Visibility.Visible : Visibility.Collapsed;
+            if (showAbility)
+            {
+                Abilities = _bookAbilityOptions;
+                CurrentAbility1 = 0;
+                BookAbilityText.Text = _bookAbilityOptions[0];
+            }
+
+            CancelButton.Text = "BACK";
+            CancelButton.Visibility = Visibility.Visible;
+            StartButton.Text = "BEGIN BOOK";
+        }
+
+        private void BookPreviousAbilityClick(object sender, EventArgs e)
+        {
+            if (_bookAbilityOptions.Length == 0) return;
+            CurrentAbility1 = Mod(CurrentAbility1 - 1, _bookAbilityOptions.Length);
+            BookAbilityText.Text = _bookAbilityOptions[CurrentAbility1];
+        }
+
+        private void BookNextAbilityClick(object sender, EventArgs e)
+        {
+            if (_bookAbilityOptions.Length == 0) return;
+            CurrentAbility1 = Mod(CurrentAbility1 + 1, _bookAbilityOptions.Length);
+            BookAbilityText.Text = _bookAbilityOptions[CurrentAbility1];
+        }
+
         private void StartButton_OnClick(object sender, EventArgs e)
         {
-            CharacterSheet.AddAbility(Ability1Text.Text);
-            CharacterSheet.AddAbility(Ability2Text.Text);
-            foreach(var item in Stock)
+            if (_singleAbilityMode)
             {
-                CharacterSheet.Inventory.Add(item);
+                if (_bookAbilityOptions.Length > 0)
+                    CharacterSheet.AddAbility(BookAbilityText.Text);
+            }
+            else
+            {
+                CharacterSheet.AddAbility(Ability1Text.Text);
+                CharacterSheet.AddAbility(Ability2Text.Text);
+            }
+
+            if (!_applyPurchasesImmediately)
+            {
+                foreach(var item in Stock)
+                {
+                    CharacterSheet.Inventory.Add(item);
+                }
             }
             OnStart?.Invoke(CharacterSheet);
+        }
+
+        public void RefundPendingPurchases()
+        {
+            foreach (var item in Stock.ToList())
+            {
+                CharacterSheet.Gold += item.Cost;
+                if (_applyPurchasesImmediately)
+                    CharacterSheet.Inventory.Remove(item);
+            }
+
+            Stock.Clear();
+            InventoryItems.Children.Clear();
+            GoldText.Text = CharacterSheet.Gold.ToString();
+            SetInventoryItem(CurrentInventoryIndex);
+            OnCharacterChanged?.Invoke();
         }
 
         private void NextImageSetClick(object sender, EventArgs e)
@@ -104,22 +176,39 @@ namespace PathOfTheInfinite.States
 
         private void NextAbility1Click(object sender, EventArgs e)
         {
-            var c = Mod(CurrentAbility1 + 1, Abilities.Length);
-            while (c == CurrentAbility2) c = Mod(c + 1, Abilities.Length);
-            CurrentAbility1 = c;
+            if (Abilities.Length == 0) return;
+            if (_singleAbilityMode)
+            {
+                CurrentAbility1 = Mod(CurrentAbility1 + 1, Abilities.Length);
+            }
+            else
+            {
+                var c = Mod(CurrentAbility1 + 1, Abilities.Length);
+                while (c == CurrentAbility2) c = Mod(c + 1, Abilities.Length);
+                CurrentAbility1 = c;
+            }
             Ability1Text.Text = Abilities[CurrentAbility1];
         }
 
         private void PreviousAbility1Click(object sender, EventArgs e)
         {
-            var c = Mod(CurrentAbility1 - 1, Abilities.Length);
-            while (c == CurrentAbility2) c = Mod(c - 1, Abilities.Length);
-            CurrentAbility1 = c;
+            if (Abilities.Length == 0) return;
+            if (_singleAbilityMode)
+            {
+                CurrentAbility1 = Mod(CurrentAbility1 - 1, Abilities.Length);
+            }
+            else
+            {
+                var c = Mod(CurrentAbility1 - 1, Abilities.Length);
+                while (c == CurrentAbility2) c = Mod(c - 1, Abilities.Length);
+                CurrentAbility1 = c;
+            }
             Ability1Text.Text = Abilities[CurrentAbility1];
         }
 
         private void NextAbility2Click(object sender, EventArgs e)
         {
+            if (_singleAbilityMode || Abilities.Length == 0) return;
             var c = Mod(CurrentAbility2 + 1, Abilities.Length);
             while (c == CurrentAbility1) c = Mod(c + 1, Abilities.Length);
             CurrentAbility2 = c;
@@ -127,6 +216,7 @@ namespace PathOfTheInfinite.States
         }
         private void PreviousAbility2Click(object sender, EventArgs e)
         {
+            if (_singleAbilityMode || Abilities.Length == 0) return;
             var c = Mod(CurrentAbility2 - 1, Abilities.Length);
             while (c == CurrentAbility1) c = Mod(c - 1, Abilities.Length);
             CurrentAbility2 = c;
@@ -158,6 +248,8 @@ namespace PathOfTheInfinite.States
                     GoldText.Text = CharacterSheet.Gold.ToString();
                     SetInventoryItem(v);
                     Stock.Add(item);
+                    if (_applyPurchasesImmediately)
+                        CharacterSheet.Inventory.Add(item);
                     var button = new SimpleButton() { Text = item.Name };
                     button.SoundEffect = UISoundEffects.ButtonB;
                     button.OnClick += (_, _) =>
@@ -165,9 +257,14 @@ namespace PathOfTheInfinite.States
                         CharacterSheet.Gold += item.Cost;
                         GoldText.Text = CharacterSheet.Gold.ToString();
                         Stock.Remove(item);
+                        if (_applyPurchasesImmediately)
+                            CharacterSheet.Inventory.Remove(item);
                         InventoryItems.Children.Remove(button);
+                        SetInventoryItem(CurrentInventoryIndex);
+                        OnCharacterChanged?.Invoke();
                     };
                     InventoryItems.Children.Add(button);
+                    OnCharacterChanged?.Invoke();
 
                 });
             }
@@ -176,8 +273,8 @@ namespace PathOfTheInfinite.States
 
         private void BuyClick(object sender, EventArgs e) => OnBuyClick?.Invoke();
 
-        private void NextInventoryClick(object sender, EventArgs e) => SetInventoryItem(Mod(CurrentInventoryIndex + 1, Abilities.Length));
+        private void NextInventoryClick(object sender, EventArgs e) => SetInventoryItem(Mod(CurrentInventoryIndex + 1, InventoryList.Length));
 
-        private void PreviousInventoryClick(object sender, EventArgs e) => SetInventoryItem(Mod(CurrentInventoryIndex - 1, Abilities.Length));
+        private void PreviousInventoryClick(object sender, EventArgs e) => SetInventoryItem(Mod(CurrentInventoryIndex - 1, InventoryList.Length));
     }
 }

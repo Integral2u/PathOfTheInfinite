@@ -6,8 +6,8 @@
              xmlns:local="clr-namespace:PathOfTheInfinite.States"
              xmlns:controls="clr-namespace:PathOfTheInfinite.Controls"
              mc:Ignorable="d" 
-             Height="580" Width="500" d:Background="AntiqueWhite">
-    <Grid Width="500" Height="580" >
+             Height="480" Width="500" d:Background="AntiqueWhite">
+    <Grid Width="500" Height="480" >
         <Grid.RowDefinitions>
             <RowDefinition Height="auto"/>
             <RowDefinition Height="*"/>
@@ -17,7 +17,7 @@
             <Border Grid.Column="1" BorderBrush="#28211A" BorderThickness="0,0,0,1" Margin="10">
                 <TextBlock x:Name="CharacterNameText" VerticalAlignment="Center" HorizontalAlignment="Center" Text="Thorgar" Foreground="#28211A" FontFamily="Georgia" FontSize="38"/>
             </Border>
-            <Grid>
+            <Grid x:Name="DetailsGrid">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="100"/>
                     <ColumnDefinition Width="10"/>
@@ -36,16 +36,31 @@
                 <TextBlock x:Name="ImageSetText" Grid.Column="3" HorizontalAlignment="Center" VerticalAlignment="Center" Text="1" Foreground="#28211A" FontFamily="Georgia" FontSize="22"/>
                 <controls:SmallSimpleButton x:Name="NextImageSet" Text="&gt;" Grid.Column="4" OnClick="NextImageSetClick"/>
 
-                <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="Ability 1" Foreground="#28211A" FontFamily="Georgia" FontSize="22"/>
+                <TextBlock x:Name="Ability1Label" Grid.Row="1" VerticalAlignment="Center" Text="Ability 1" Foreground="#28211A" FontFamily="Georgia" FontSize="22"/>
                 <controls:SmallSimpleButton Grid.Row="1" x:Name="PreviousAbility1" Text="&lt;" Grid.Column="2" OnClick="PreviousAbility1Click"/>
                 <TextBlock Grid.Row="1" x:Name="Ability1Text" Text="Force Open" Grid.Column="3" HorizontalAlignment="Center" VerticalAlignment="Center"  Foreground="#28211A" FontFamily="Georgia" FontSize="22"/>
                 <controls:SmallSimpleButton Grid.Row="1" x:Name="NextAbility1" Text="&gt;" Grid.Column="4" OnClick="NextAbility1Click"/>
 
-                <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Ability 2" Foreground="#28211A" FontFamily="Georgia" FontSize="22"/>
+                <TextBlock x:Name="Ability2Label" Grid.Row="2" VerticalAlignment="Center" Text="Ability 2" Foreground="#28211A" FontFamily="Georgia" FontSize="22"/>
                 <controls:SmallSimpleButton Grid.Row="2" x:Name="PreviousAbility2" Text="&lt;" Grid.Column="2" OnClick="PreviousAbility2Click"/>
                 <TextBlock Grid.Row="2" x:Name="Ability2Text" Text="Intimidate" Grid.Column="3" HorizontalAlignment="Center" VerticalAlignment="Center"  Foreground="#28211A" FontFamily="Georgia" FontSize="22"/>
                 <controls:SmallSimpleButton Grid.Row="2" x:Name="NextAbility2" Text="&gt;" Grid.Column="4" OnClick="NextAbility2Click"/>
             </Grid>
+            <StackPanel x:Name="BookAbilityPanel" Visibility="Collapsed" Margin="0,4,0,8">
+                <TextBlock Text="New Ability" HorizontalAlignment="Center" Foreground="#28211A" FontFamily="Georgia" FontSize="22" Margin="0,0,0,4"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="auto"/>
+                        <ColumnDefinition Width="200"/>
+                        <ColumnDefinition Width="auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <controls:SmallSimpleButton x:Name="BookPreviousAbility" Text="&lt;" Grid.Column="1" OnClick="BookPreviousAbilityClick"/>
+                    <TextBlock x:Name="BookAbilityText" Text="Force Open" Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Foreground="#28211A" FontFamily="Georgia" FontSize="22"/>
+                    <controls:SmallSimpleButton x:Name="BookNextAbility" Text="&gt;" Grid.Column="3" OnClick="BookNextAbilityClick"/>
+                </Grid>
+            </StackPanel>
         </StackPanel>
         <StackPanel Grid.Row="1">
             <Border Grid.Column="1" BorderBrush="#28211A" BorderThickness="0,0,0,1" Margin="10">

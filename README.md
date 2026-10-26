@@ -10,6 +10,7 @@ games); the agents narrate.
 |---|---|
 | `PathOfTheInfinite` | WPF client: menus, pages, controls, audio, presentation |
 | `PathOfTheInfiniteCore` | Engine, agents, interaction state, save/load, story flow |
+| `PathOfTheInfiniteSimulator` | Headless autonomous book runner for logic/balance and model evaluation |
 
 The solution also references four **SharpMind** projects. They are intentionally
 outside this repository and are expected to be cloned alongside it until the
@@ -47,6 +48,28 @@ dotnet run --project PathOfTheInfinite/PathOfTheInfinite.csproj
 Alternatively, open `Path of the Infinite.slnx` in Visual Studio and run the
 `PathOfTheInfinite` project.
 
+## Autonomous simulation
+
+The simulator runs the engine without a UI, selects choices automatically, and
+plays through multiple books. It is useful for regression testing the rules,
+checking win/loss balance, and comparing models before choosing a default.
+
+```powershell
+# Scripted DesignMode content: fast, deterministic, no model loading
+dotnet run --project PathOfTheInfiniteSimulator -- --books 3 --seed 42 --strategy balanced --out sim-design.json
+
+# Real model: every agent uses the supplied model
+dotnet run --project PathOfTheInfiniteSimulator -- --books 3 --model C:\Users\you\SharpMind\Models\qwen2.5-3b-instruct-q8_0.gguf --out sim-model.json
+```
+
+Useful options: `--strategy balanced|random|first|last|safe|combat`, `--class`,
+`--luck`, `--shop-buy`, `--max-choices`, and `--timeout-minutes`. Simulation
+saves are suppressed so runs do not overwrite the player's autosave.
+
+DesignMode uses scripted DM outcomes, so use it for flow/logic regression. Use a
+real model for story pacing and difficulty balance; the JSON report records each
+book's outcome, turns, choices, battles, chances, shops, and final stats.
+
 ## Design mode
 
 `GameEngine.DesignMode` is enabled during UI work. In design mode no models are
@@ -66,7 +89,7 @@ Models (`.gguf`, `.smm`) and save files are intentionally ignored by Git.
 
 ## Repository notes
 
-- `Sandbox` has been removed; it only contained a placeholder console app.
+- The old `Sandbox` placeholder has been replaced by `PathOfTheInfiniteSimulator`.
 - The older `GamebookEngine` prototype lives outside this repository.
 - CI is deferred until the SharpMind NuGet transition.
 - This repository is private. No license is granted at this time.

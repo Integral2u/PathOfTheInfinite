@@ -27,20 +27,25 @@ namespace PathOfTheInfiniteCore.Interaction
         }
 
         public const int InitialPlayerPoints = 30 * 4;
+        public const int StartingGold = 30;
         public const int ExtraPlayerPointsPerBook = 4; //+roll
-        public const int ReduceHealthEveryNthTurn = 3;
+        public const int ReduceHealthEveryNthTurn = 2;
         public const int TargetTurns = 20; // story driven by agent.
         public const int EndingWarningTurns = 5;
+        public const int EndingGraceTurns = 5; // allow the model time to write a real conclusion
         
         //generate enemystats based on turns and level
         public EnemySheet GenerateStats(SaveGame saveGame, string name, string? image)
         {
             int turn = Math.Min(saveGame.Turn, TargetTurns);
             //Every win level gets a roll for bonus points
-            int points = Math.Max(((InitialPlayerPoints) + ((int)(saveGame.CharacterSheet.Level*2.5))) * (turn / TargetTurns), 20);
-            var split = _rng.NextDouble() * 0.65;
-            var skill = (int)Math.Floor(((0.2 + split) * points) + 0.5);
-            var stamina = (int)Math.Floor(((0.2 + (0.6 - split)) * points) + 0.5);
+            int points = Math.Max((int)((InitialPlayerPoints + (saveGame.CharacterSheet.Level*2.5)) * (Math.Min(turn, TargetTurns) / (float)TargetTurns)), 20);
+            var max = _rng.Next(70,100)/100f;
+            points = (int)(points*max);
+            var split = (_rng.Next(30,70)/100f);
+
+            var skill = (int)Math.Floor((split * points) + 0.5);
+            var stamina = points - skill;
             return new EnemySheet()
             {
                 Name = name,
@@ -77,15 +82,29 @@ namespace PathOfTheInfiniteCore.Interaction
                 return false;
 
             foreach (var buff in item.Buffs)
-                sheet.ApplyBuff(item.Name, buff.Name, buff.BuffStatAmount, buff.BuffStatTurns);
+            {
+                if (buff.BuffStatTurns <= 0)
+                    sheet.SetStat(buff.Name, sheet.GetStat(buff.Name) + buff.BuffStatAmount);
+                else
+                    sheet.ApplyBuff(item.Name, buff.Name, buff.BuffStatAmount, buff.BuffStatTurns);
+            }
 
             if (item.Discard)
             {
-                sheet.ConsumedItems.Add(new ConsumedItem
+                var duration = item.Buffs.Max(buff => buff.BuffStatTurns);
+                if (duration <= 0)
                 {
-                    Name = item.Name,
-                    TurnsRemaining = item.Buffs.Max(buff => buff.BuffStatTurns)
-                });
+                    if (!sheet.Inventory.Remove(item))
+                        sheet.Inventory.RemoveAll(existing => existing.Name.Equals(item.Name, StringComparison.InvariantCultureIgnoreCase));
+                }
+                else
+                {
+                    sheet.ConsumedItems.Add(new ConsumedItem
+                    {
+                        Name = item.Name,
+                        TurnsRemaining = duration
+                    });
+                }
             }
 
             return true;

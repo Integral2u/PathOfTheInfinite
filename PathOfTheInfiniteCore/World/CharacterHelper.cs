@@ -63,7 +63,7 @@ namespace PathOfTheInfiniteCore.World
                 new("Torch",              8,  false, null),
                 new("Lantern",           20, false, null),
                 new("Grappling Hook",   30, false, null),
-                new("Map Fragment",      0,  false, null),
+                new("Map Fragment",     10,  false, null),
                 new("Lucky Coin",        15, false, null)
             ];
         }

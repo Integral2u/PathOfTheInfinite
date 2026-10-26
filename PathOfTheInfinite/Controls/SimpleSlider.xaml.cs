@@ -23,6 +23,7 @@ namespace PathOfTheInfinite.Controls
         private static int SliderEnd = 585;
         private static int SliderWidth = SliderEnd - SliderStart;
         public event EventHandler? OnSliderChanged;
+        public float Step { get; set; } = 0.01f;
         private float Percentage = 0f;
         public SimpleSlider()
         {
@@ -35,14 +36,14 @@ namespace PathOfTheInfinite.Controls
         private void PlusButton_OnClick(object sender, EventArgs e)
         {
             if (!PlusButton.IsEnabled) return;
-            SetPercentage(Percentage + 0.01f);
+            SetPercentage(Percentage + Step);
             OnSliderChanged?.Invoke(this, e);
         }
 
         private void MinusButton_OnClick(object sender, EventArgs e)
         {
             if (!MinusButton.IsEnabled) return;
-            SetPercentage(Percentage - 0.01f);
+            SetPercentage(Percentage - Step);
             OnSliderChanged?.Invoke(this, e);
         }
 

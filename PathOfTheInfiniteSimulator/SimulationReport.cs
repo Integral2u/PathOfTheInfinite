@@ -1,0 +1,54 @@
+namespace PathOfTheInfiniteSimulator
+{
+    public sealed record SimulationBookResult(
+        int Book,
+        string Outcome,
+        bool Success,
+        int Turns,
+        int Choices,
+        int Battles,
+        int BattlesWon,
+        int Chances,
+        int Shops,
+        int BonusPoints,
+        int BonusRoll,
+        bool BonusAbility,
+        int Health,
+        int Skill,
+        int Stamina,
+        int Luck,
+        int Gold,
+        int InventoryCount);
+
+    public sealed record SimulationCharacterState(
+        int Level,
+        int Health,
+        int Skill,
+        int Stamina,
+        int Luck,
+        int Gold,
+        int InventoryCount,
+        IReadOnlyList<string> Abilities);
+
+    public sealed class SimulationReport
+    {
+        public string Mode { get; init; } = "design";
+        public string? Model { get; init; }
+        public int Seed { get; init; }
+        public string Strategy { get; init; } = string.Empty;
+        public int TargetBooks { get; init; }
+        public int CompletedBooks { get; init; }
+        public bool Completed { get; init; }
+        public string? AbortReason { get; init; }
+        public double ElapsedSeconds { get; init; }
+        public int TotalChoices { get; init; }
+        public int TotalBattles { get; init; }
+        public int TotalBattlesWon { get; init; }
+        public int TotalFailures { get; init; }
+        public int TotalDeaths { get; init; }
+        public int HealthAlerts { get; init; }
+        public double AverageTurns { get; init; }
+        public SimulationCharacterState FinalCharacter { get; init; } = new(0, 0, 0, 0, 0, 0, 0, []);
+        public IReadOnlyList<SimulationBookResult> Books { get; init; } = [];
+    }
+}

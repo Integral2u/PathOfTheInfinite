@@ -6,8 +6,8 @@
              xmlns:local="clr-namespace:PathOfTheInfinite.States"
                       xmlns:controls="clr-namespace:PathOfTheInfinite.Controls"
          mc:Ignorable="d" 
-         Height="580" Width="500" d:Background="AntiqueWhite">
-    <Grid Width="500" Height="580" >
+         Height="480" Width="500" d:Background="AntiqueWhite">
+    <Grid Width="500" Height="480" >
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
             <RowDefinition Height="auto"/>
@@ -33,9 +33,9 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <TextBlock VerticalAlignment="Center" Text="Gender" Foreground="#28211A" FontFamily="Georgia" FontSize="22"/>
-                <controls:SmallSimpleButton Text="&lt;" Grid.Column="2" OnClick="SwapGenderClick"/>
+                <controls:SmallSimpleButton x:Name="PreviousGenderButton" Text="&lt;" Grid.Column="2" OnClick="SwapGenderClick"/>
                 <TextBlock x:Name="GenderText" Grid.Column="3" HorizontalAlignment="Center" VerticalAlignment="Center" Text="Male" Foreground="#28211A" FontFamily="Georgia" FontSize="22"/>
-                <controls:SmallSimpleButton Text="&gt;" Grid.Column="4" OnClick="SwapGenderClick"/>
+                <controls:SmallSimpleButton x:Name="NextGenderButton" Text="&gt;" Grid.Column="4" OnClick="SwapGenderClick"/>
             </Grid>
             <Grid>
                 <Grid.ColumnDefinitions>

@@ -46,11 +46,13 @@
             <TextBlock x:Name="AbilitiesText" TextWrapping="Wrap" FontFamily="Georgia" FontSize="15" Foreground="#28211A" Margin="0,2,0,0"/>
         </StackPanel>
 
-        <StackPanel Grid.Row="3" Margin="0,10,0,0">
-            <TextBlock Text="Active Effects" FontFamily="Georgia" FontSize="18" Foreground="#28211A"/>
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Height="120">
+        <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
+            <StackPanel>
+                <TextBlock Text="Inventory" FontFamily="Georgia" FontSize="18" Foreground="#28211A"/>
+                <TextBlock x:Name="InventoryText" TextWrapping="Wrap" FontFamily="Georgia" FontSize="15" Foreground="#28211A" Margin="0,2,0,0"/>
+                <TextBlock Text="Active Effects" FontFamily="Georgia" FontSize="18" Foreground="#28211A" Margin="0,10,0,0"/>
                 <TextBlock x:Name="BuffsText" TextWrapping="Wrap" FontFamily="Georgia" FontSize="15" Foreground="#28211A" Margin="0,2,0,0"/>
-            </ScrollViewer>
-        </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </UserControl>

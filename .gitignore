@@ -45,6 +45,10 @@ SaveGame/
 *.log
 logs/
 
+# Simulator reports
+sim-*.json
+simulation-*.json
+
 # OS / editor noise
 Thumbs.db
 .DS_Store

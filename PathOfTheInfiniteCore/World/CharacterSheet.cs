@@ -76,6 +76,14 @@ public sealed class CharacterSheet
         SetStat(normalized, current + applied);
     }
 
+    public void ClearActiveBuffs()
+    {
+        foreach (var buff in ActiveBuffs)
+            SetStat(buff.Stat, GetStat(buff.Stat) - buff.Amount);
+
+        ActiveBuffs.Clear();
+    }
+
     public void TickBuffs()
     {
         for (var i = ActiveBuffs.Count - 1; i >= 0; i--)
@@ -133,8 +141,10 @@ public sealed class CharacterSheet
 
     public void SetStat(string name, int value)
     {
-        value = Math.Clamp(value, 0, MaxValue);
         name = name.ToLowerInvariant();
+        value = name == nameof(Gold).ToLowerInvariant()
+            ? Math.Max(0, value)
+            : Math.Clamp(value, 0, MaxValue);
         if (!Stats.TryAdd(name, value)) Stats[name] = value;
     }
 

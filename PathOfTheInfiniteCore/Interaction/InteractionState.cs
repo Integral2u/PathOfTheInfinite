@@ -11,7 +11,8 @@ namespace PathOfTheInfiniteCore.Interaction
         CHOICE, //making a choice
         BATTLE, //In a battle with
         SHOP,   //In a shop with
-        CHANCE  //Betting
+        CHANCE, //Betting
+        EPILOGUE //Book finished; result and next character step
 
     }
 }

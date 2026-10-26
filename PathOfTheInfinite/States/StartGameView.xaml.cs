@@ -1,4 +1,5 @@
-﻿using PathOfTheInfinite.Views.Pages;
+﻿using PathOfTheInfinite.Controls;
+using PathOfTheInfinite.Views.Pages;
 using PathOfTheInfiniteCore;
 using PathOfTheInfiniteCore.Interaction;
 using PathOfTheInfiniteCore.States;
@@ -38,6 +39,7 @@ namespace PathOfTheInfinite.States
         public Action<ChoiceOption>? OnChoiceSelected { get; set; }
         public Action? OnCancelLoading { get; set; }
         public Action<string?> ContinueWithPrompt { get; set; }
+        public Action<string>? OnTestCompleteRequested { get; set; }
         public SaveGame CurrentGame { get; set; }
         public IMainWindow Interface { get; set; }
         public Action<float>? OnMusicVolumeChanged { get; set; }
@@ -58,11 +60,12 @@ namespace PathOfTheInfinite.States
                     Name = "Thorgar",
                     Class = CharacterArchetype.BARBARIAN,
                     Gender = Gender.Male,
-                    Gold = 30
+                    Gold = GameLogic.StartingGold
                 }
             };
             InitializePages();
             InitializeComponent();
+            InitializeTestControls();
         }
 
 
@@ -72,6 +75,7 @@ namespace PathOfTheInfinite.States
             CurrentGame = currentGame;
             InitializePages();
             InitializeComponent();
+            InitializeTestControls();
             OnMusicVolumeChanged = (p) => Interface.SetMusicVolume(p);
             OnEffectVolumeChanged = (p) => Interface.SetEffectsVolume(p);
         }
@@ -165,35 +169,27 @@ namespace PathOfTheInfinite.States
         {
             await Application.Current.Dispatcher.InvokeAsync(async () =>
             {
-                if (GameEngine.DesignMode || (CurrentGame.StoryArcWriterSnapshot != null && CurrentGame.StoryArcWriterSnapshot.History.Any()))
+                if (CurrentGame.CurrentState == InteractionState.PROLOGUE)
+                {
+                    await ShowPrologueAndBeginAsync();
+                }
+                else if (GameEngine.DesignMode || (CurrentGame.StoryArcWriterSnapshot != null && CurrentGame.StoryArcWriterSnapshot.History.Any()))
                 {
                     //need the choice state, will mean batels can be ended by exiting app and a different option could be choosen
                     switch (CurrentGame.CurrentState)
                     {
-                        case PathOfTheInfiniteCore.Interaction.InteractionState.PROLOGUE:
-                            await SwapLeftContentAsync(new ProloguePage(CurrentGame));
-                            var beginPage = new BeginPage
-                            {
-                                OnClick = () =>
-                                {
-                                    if (OnBegin is not null) OnBegin();
-                                    else ContinueWithPrompt?.Invoke(null);
-                                }
-                            };
-                            CurrentInteractionControl = beginPage;
-                            ShowingInteraction = true;
-                            await SwapRightContentAsync(beginPage);
-                            break;
-                        case PathOfTheInfiniteCore.Interaction.InteractionState.GENERATING:
+                        case InteractionState.GENERATING:
                             //exitied middle of generating 
                             break;
-                        case PathOfTheInfiniteCore.Interaction.InteractionState.CHOICE:
+                        case InteractionState.EPILOGUE:
                             break;
-                        case PathOfTheInfiniteCore.Interaction.InteractionState.BATTLE:
+                        case InteractionState.CHOICE:
                             break;
-                        case PathOfTheInfiniteCore.Interaction.InteractionState.SHOP:
+                        case InteractionState.BATTLE:
                             break;
-                        case PathOfTheInfiniteCore.Interaction.InteractionState.CHANCE:
+                        case InteractionState.SHOP:
+                            break;
+                        case InteractionState.CHANCE:
                             break;
                     }
                 }
@@ -202,10 +198,210 @@ namespace PathOfTheInfinite.States
                     await SwapLeftContentAsync(new ProloguePage(CurrentGame));
                 }
                 LeftPageNavigation.Visibility = Visibility.Visible;
+                SetTestButtonsEnabled(true);
                 SetStoryOptionsIsEnabled();
                 return;
             });
 
+        }
+
+        private void InitializeTestControls()
+        {
+            TestBookControls.Visibility = GameEngine.DesignMode ? Visibility.Visible : Visibility.Collapsed;
+            SetTestButtonsEnabled(true);
+        }
+
+        private void SetTestButtonsEnabled(bool enabled)
+        {
+            TestSuccessButton.IsEnabled = enabled;
+            TestFailureButton.IsEnabled = enabled;
+        }
+
+        private void TestSuccess_Click(object sender, EventArgs e)
+        {
+            SetTestButtonsEnabled(false);
+            OnTestCompleteRequested?.Invoke("victory");
+        }
+
+        private void TestFailure_Click(object sender, EventArgs e)
+        {
+            SetTestButtonsEnabled(false);
+            OnTestCompleteRequested?.Invoke("failure");
+        }
+
+        private async Task ShowPrologueAndBeginAsync()
+        {
+            await SwapLeftContentAsync(new ProloguePage(CurrentGame));
+            var beginPage = new BeginPage
+            {
+                OnClick = () =>
+                {
+                    if (OnBegin is not null) OnBegin();
+                    else ContinueWithPrompt?.Invoke(null);
+                }
+            };
+            CurrentInteractionControl = beginPage;
+            ShowingInteraction = true;
+            await SwapRightContentAsync(beginPage);
+        }
+
+        public async Task ShowBookResultAsync(BookEndInfo info, CancellationToken ct = default)
+        {
+            var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            await Application.Current.Dispatcher.InvokeAsync(async () =>
+            {
+                var (title, summary) = DescribeBookEnd(info);
+                await SwapLeftContentAsync(new ProloguePage(title, summary));
+                var continuePage = new BeginPage
+                {
+                    Title = "Continue",
+                    OnClick = () => tcs.TrySetResult(true)
+                };
+                CurrentInteractionControl = continuePage;
+                ShowingInteraction = true;
+                await SwapRightContentAsync(continuePage);
+                SetStoryOptionsIsEnabled();
+            });
+            using (ct.Register(() => tcs.TrySetCanceled(ct)))
+                await tcs.Task;
+        }
+
+        public async Task<CharacterSheet> ShowCharacterBuilderAsync(
+            SaveGame game,
+            int bonusPoints,
+            bool bonusAbility,
+            bool requiresRoll,
+            CancellationToken ct = default)
+        {
+            var tcs = new TaskCompletionSource<CharacterSheet>(TaskCreationOptions.RunContinuationsAsynchronously);
+            await Application.Current.Dispatcher.InvokeAsync(async () =>
+            {
+                var builder = new CharacterBuilder(game.CharacterSheet, true);
+                builder.ConfigureForBookProgress(bonusPoints, requiresRoll);
+                builder.OnCancel = () => { };
+
+                async Task ShowPreQuestShopAsync(CharacterSheet sheet)
+                {
+                    var detail = new CharacterDetailBuilder(sheet);
+                    detail.ConfigureForBookProgress(bonusAbility);
+                    var characterPage = new CharacterPage(game);
+                    detail.OnCharacterChanged = characterPage.Refresh;
+                    detail.OnCancel = async () =>
+                    {
+                        detail.RefundPendingPurchases();
+                        sheet.EditMode = true;
+                        characterPage.Refresh();
+                        await SwapLeftContentAsync(builder);
+                        CurrentInteractionControl = characterPage;
+                        ShowingInteraction = true;
+                        await SwapRightContentAsync(characterPage);
+                        SetStoryOptionsIsEnabled();
+                    };
+                    detail.OnStart = finalSheet =>
+                    {
+                        finalSheet.EditMode = false;
+                        finalSheet.CommitBaseStats();
+                        tcs.TrySetResult(finalSheet);
+                    };
+
+                    await SwapLeftContentAsync(detail);
+                    CurrentInteractionControl = characterPage;
+                    ShowingInteraction = true;
+                    await SwapRightContentAsync(characterPage);
+                    SetStoryOptionsIsEnabled();
+                }
+
+                builder.OnContinue = async sheet =>
+                {
+                    try
+                    {
+                        sheet.EditMode = false;
+                        sheet.CommitBaseStats();
+                        await ShowPreQuestShopAsync(sheet);
+                    }
+                    catch (Exception ex)
+                    {
+                        tcs.TrySetException(ex);
+                    }
+                };
+
+                await SwapLeftContentAsync(builder);
+
+                object rightContent;
+                if (requiresRoll)
+                {
+                    var roller = new SingleDieRoller
+                    {
+                        OnResult = points => builder.AddBonusRoll(points)
+                    };
+                    rightContent = roller;
+                }
+                else
+                {
+                    rightContent = new CharacterPage(game);
+                }
+
+                CurrentInteractionControl = rightContent;
+                ShowingInteraction = true;
+                await SwapRightContentAsync(rightContent);
+                SetStoryOptionsIsEnabled();
+            });
+            using (ct.Register(() => tcs.TrySetCanceled(ct)))
+                return await tcs.Task;
+        }
+
+        public async Task ShowHealthChangeAsync(int delta, CancellationToken ct = default)
+        {
+            if (delta >= 0 || Application.Current is null) return;
+
+            await Application.Current.Dispatcher.InvokeAsync(() =>
+            {
+                HealthAlertBorder.BeginAnimation(UIElement.OpacityProperty, null);
+                HealthAlertText.Text = $"{delta} Health (Hungry)";
+                HealthAlertBorder.Opacity = 1;
+                HealthAlertPopup.IsOpen = true;
+            });
+
+            try
+            {
+                await Task.Delay(2500, ct);
+            }
+            catch (OperationCanceledException)
+            {
+            }
+
+            if (Application.Current is null) return;
+            await Application.Current.Dispatcher.InvokeAsync(() =>
+            {
+                var fade = new DoubleAnimation
+                {
+                    To = 0,
+                    Duration = TimeSpan.FromMilliseconds(1500)
+                };
+                fade.Completed += (_, _) => HealthAlertPopup.IsOpen = false;
+                HealthAlertBorder.BeginAnimation(UIElement.OpacityProperty, fade);
+            });
+        }
+
+        private static (string Title, string Summary) DescribeBookEnd(BookEndInfo info)
+        {
+            var title = $"Book {StoryHelpers.IntToRoman(info.BookNumber)} {(info.Victory ? "Success" : "Failure")}";
+            var bonuses = new List<string>();
+            if (info.Victory)
+            {
+                if (info.BonusPoints > 0)
+                    bonuses.Add($"{info.BonusPoints} bonus stat points plus a bonus roll");
+                if (info.BonusAbility)
+                    bonuses.Add("one new ability");
+            }
+
+            var reward = info.Victory
+                ? bonuses.Count == 0
+                    ? "Success, but no new reward is available. Inventory and gold carry forward."
+                    : $"Success grants {string.Join(" and ", bonuses)}. Inventory and gold carry forward."
+                : "Failure: no bonus roll or ability. The character's book-start stats are restored and inventory is lost.";
+            var summary = $"{info.Summary}\n\n{reward}\n\nGold for the next book: {info.GoldForNextBook}.";
+            return (title, summary);
         }
 
         public async Task BeginStoryPageAsync()
