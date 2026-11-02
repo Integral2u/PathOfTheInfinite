@@ -5,5 +5,6 @@
   <Project Path="../SharpMind/SharpMind.Tokenization/SharpMind.Tokenization.csproj" />
   <Project Path="PathOfTheInfinite/PathOfTheInfinite.csproj" Id="7d8bcc70-d363-45c3-9027-00a2dc0d799b" />
   <Project Path="PathOfTheInfiniteCore/PathOfTheInfiniteCore.csproj" Id="dafb0f5a-7bb7-4a7d-bfa6-7ccbfbc2e8a9" />
+  <Project Path="PathOfTheInfiniteCore.Tests/PathOfTheInfiniteCore.Tests.csproj" />
   <Project Path="PathOfTheInfiniteSimulator/PathOfTheInfiniteSimulator.csproj" />
 </Solution>

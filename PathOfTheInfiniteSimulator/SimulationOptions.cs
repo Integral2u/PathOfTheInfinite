@@ -17,6 +17,8 @@ namespace PathOfTheInfiniteSimulator
         public int Books { get; init; } = 3;
         public int Seed { get; init; } = 42;
         public int MaxChoices { get; init; } = 500;
+        public int MaxTurns { get; init; }
+        public int MaxNewTokens { get; init; }
         public TimeSpan Timeout { get; init; } = TimeSpan.FromMinutes(10);
         public SimulationStrategy Strategy { get; init; } = SimulationStrategy.Balanced;
         public string? ModelPath { get; init; }
@@ -26,6 +28,7 @@ namespace PathOfTheInfiniteSimulator
         public bool BuyFromShops { get; init; }
         public bool Quiet { get; init; }
         public bool ShowHelp { get; init; }
+        public bool MinimalPrompts { get; init; }
 
         public bool IsRealModel => !string.IsNullOrWhiteSpace(ModelPath);
 
@@ -41,12 +44,15 @@ namespace PathOfTheInfiniteSimulator
               --strategy <name>      balanced, random, first, last, safe, combat (default balanced)
               --class <name>         barbarian, knight, theif, wizard (default seeded choice)
               --max-choices <n>      Safety limit across the run (default 500)
+              --max-turns <n>        Force a test completion after this many turns (default off)
+              --max-new-tokens <n>   Override each agent's generation limit (default per-agent)
               --timeout-minutes <n>  Wall-clock limit (default 10)
               --luck                 Spend luck on the first battle round / chance roll
               --shop-buy             Buy one affordable item when entering a shop
               --model <path>         Load a real model and run every agent with it
               --out <path>           Write the full JSON report
               --quiet                Only print the final summary
+              --minimal-prompts      Use SharpMind's default agent prompt rules
               --help                 Show this help
             """;
 
@@ -70,6 +76,12 @@ namespace PathOfTheInfiniteSimulator
                         break;
                     case "--max-choices":
                         options = options with { MaxChoices = ParseInt(NextValue(args, ref i, arg), arg) };
+                        break;
+                    case "--max-turns":
+                        options = options with { MaxTurns = ParseInt(NextValue(args, ref i, arg), arg) };
+                        break;
+                    case "--max-new-tokens":
+                        options = options with { MaxNewTokens = ParseInt(NextValue(args, ref i, arg), arg) };
                         break;
                     case "--timeout-minutes":
                         options = options with { Timeout = TimeSpan.FromMinutes(ParseDouble(NextValue(args, ref i, arg), arg)) };
@@ -95,6 +107,9 @@ namespace PathOfTheInfiniteSimulator
                     case "--quiet":
                         options = options with { Quiet = true };
                         break;
+                    case "--minimal-prompts":
+                        options = options with { MinimalPrompts = true };
+                        break;
                     default:
                         throw new ArgumentException($"Unknown option: {arg}");
                 }
@@ -102,6 +117,8 @@ namespace PathOfTheInfiniteSimulator
 
             if (options.Books < 1) throw new ArgumentException("--books must be at least 1.");
             if (options.MaxChoices < 1) throw new ArgumentException("--max-choices must be at least 1.");
+            if (options.MaxTurns < 0) throw new ArgumentException("--max-turns cannot be negative.");
+            if (options.MaxNewTokens < 0) throw new ArgumentException("--max-new-tokens cannot be negative.");
             if (options.Timeout <= TimeSpan.Zero) throw new ArgumentException("--timeout-minutes must be positive.");
             if (!string.IsNullOrWhiteSpace(options.ModelPath) && !File.Exists(options.ModelPath))
                 throw new ArgumentException($"Model file not found: {options.ModelPath}");

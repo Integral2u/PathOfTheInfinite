@@ -8,7 +8,6 @@ namespace PathOfTheInfiniteCore
     {
         StoryArcWriter,
         DungeonMaster,
-        CheckNarrator,
         BattleNarrator,
         Compactor
     }

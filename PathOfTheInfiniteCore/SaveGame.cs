@@ -35,7 +35,6 @@ namespace PathOfTheInfiniteCore
         public string Prologue { get; set; } = string.Empty;
         public ChatSessionSnapshot? StoryArcWriterSnapshot { get; set; }
         public ChatSessionSnapshot? DungeonMasterSnapshot { get; set; }
-        public ChatSessionSnapshot? CheckNarratorSnapshot { get; set; }
         public ChatSessionSnapshot? BattleNarratorSnapshot { get; set; }
         [JsonIgnore]
         public ChatSessionSnapshot? CompactorSnapshot { get; set; }

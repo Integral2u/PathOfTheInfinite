@@ -1,4 +1,5 @@
 using PathOfTheInfiniteCore;
+using PathOfTheInfiniteCore.Agents;
 using PathOfTheInfiniteCore.States;
 using System.Diagnostics;
 
@@ -20,6 +21,7 @@ namespace PathOfTheInfiniteSimulator
             };
 
             GameEngine.DesignMode = !options.IsRealModel;
+            AgentBuilders.MinimalPrompts = options.MinimalPrompts;
             var view = new SimulationView(save, options, cts);
             var window = new SimulationWindow(view);
             using var engine = new GameEngine(window);
@@ -29,7 +31,12 @@ namespace PathOfTheInfiniteSimulator
                 var modelPath = Path.GetFullPath(options.ModelPath!);
                 var settings = AppSettings.Load();
                 foreach (var agentType in Enum.GetValues<AgentTypes>())
-                    settings.SetAgentOptions(agentType, AgentOptions.GetDefaultFor(agentType, modelPath));
+                {
+                    var agent = AgentOptions.GetDefaultFor(agentType, modelPath);
+                    if (options.MaxNewTokens > 0)
+                        agent.Generation = agent.Generation with { MaxNewTokens = options.MaxNewTokens };
+                    settings.SetAgentOptions(agentType, agent);
+                }
                 engine.ConfigureForSimulation(settings);
 
                 if (!options.Quiet)
@@ -67,6 +74,10 @@ namespace PathOfTheInfiniteSimulator
             if (view.AbortReason is null)
             {
                 story = new StoryEngine(window, engine, view, save, cts);
+                story.SkipWarmup = options.IsRealModel;
+                view.Story = story;
+                if (!options.Quiet)
+                    story.Trace = message => Console.WriteLine($"[{stopwatch.Elapsed.ToString(@"mm\:ss")}] {message}");
                 try
                 {
                     await story.Start();
@@ -104,6 +115,7 @@ namespace PathOfTheInfiniteSimulator
             var successRate = report.Books.Count == 0 ? 0 : (double)report.Books.Count(book => book.Success) / report.Books.Count * 100;
             Console.WriteLine($"Books: {report.CompletedBooks}/{report.TargetBooks} | success {report.Books.Count(book => book.Success)} ({successRate:F0}%) | failures {report.TotalFailures} | deaths {report.TotalDeaths}");
             Console.WriteLine($"Turns avg: {report.AverageTurns:F1} | choices: {report.TotalChoices} | battles: {report.TotalBattles} ({report.TotalBattlesWon} won) | health alerts: {report.HealthAlerts}");
+            Console.WriteLine($"Agent turns: {report.AgentTurns} | tool calls: {report.AgentToolCalls} | fallback choice sets: {report.FallbackChoiceSets}");
             Console.WriteLine($"Elapsed: {report.ElapsedSeconds:F1}s");
             if (!report.Completed)
                 Console.WriteLine($"Incomplete: {report.AbortReason}");

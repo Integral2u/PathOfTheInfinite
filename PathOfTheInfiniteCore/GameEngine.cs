@@ -15,7 +15,7 @@ namespace PathOfTheInfiniteCore
 {
     public sealed class GameEngine(IMainWindow Interface) : IDisposable
     {
-        public static bool DesignMode = true;
+        public static bool DesignMode = false;
         private static readonly HttpClient client = new();
         public static string DefaultModelName = "qwen2.5-3b-instruct-q8_0.gguf";
         //public static string DefaultModelName = "bge-small-en-v1.5-q8_0.gguf";

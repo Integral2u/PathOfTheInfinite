@@ -2,6 +2,7 @@ using PathOfTheInfiniteCore;
 using PathOfTheInfiniteCore.Interaction;
 using PathOfTheInfiniteCore.States;
 using PathOfTheInfiniteCore.World;
+using System.Text;
 
 namespace PathOfTheInfiniteSimulator
 {
@@ -12,6 +13,7 @@ namespace PathOfTheInfiniteSimulator
         private readonly CancellationTokenSource _cts;
         private readonly Random _rng;
         private readonly List<SimulationBookResult> _books = [];
+        private readonly StringBuilder _transcript = new();
         private int _choiceCount;
         private int _choicesThisBook;
         private int _chancesThisBook;
@@ -20,6 +22,7 @@ namespace PathOfTheInfiniteSimulator
         private int _selectionIndex;
         private int _healthAlerts;
         private bool _lastWasShop;
+        private bool _testEndRequested;
 
         public SimulationView(SaveGame game, SimulationOptions options, CancellationTokenSource cts)
         {
@@ -38,6 +41,7 @@ namespace PathOfTheInfiniteSimulator
         public Action<string?> ContinueWithPrompt { get; set; } = _ => { };
         public Action<string>? OnTestCompleteRequested { get; set; }
         public SaveGame CurrentGame => _game;
+        public StoryEngine? Story { get; set; }
 
         public int TotalChoices => _choiceCount;
         public int BooksCompleted { get; private set; }
@@ -71,13 +75,27 @@ namespace PathOfTheInfiniteSimulator
         public Task UpdateStoryTurnAsync(int turn)
         {
             _lastTurn = turn;
+            if (_options.MaxTurns > 0 && turn >= _options.MaxTurns && !_testEndRequested)
+            {
+                _testEndRequested = true;
+                OnTestCompleteRequested?.Invoke("victory");
+            }
             return Task.CompletedTask;
         }
 
-        public Task AppendStoryAsync(string token) => Task.CompletedTask;
+        public Task AppendStoryAsync(string token)
+        {
+            _transcript.Append(token);
+            return Task.CompletedTask;
+        }
 
         public Task ShowChoicesAsync(ChoiceState state)
         {
+            _transcript.AppendLine();
+            _transcript.AppendLine($"[CHOICE] {state.Prompt}");
+            foreach (var option in state.Options)
+                _transcript.AppendLine($"  - {option.Label} [{option.ActionType}] enabled={option.Enabled}");
+
             _choiceCount++;
             _choicesThisBook++;
             if (_choiceCount > _options.MaxChoices)
@@ -191,6 +209,8 @@ namespace PathOfTheInfiniteSimulator
                 _game.CharacterSheet.Gold,
                 _game.CharacterSheet.Inventory.Count);
             _books.Add(result);
+            _transcript.AppendLine();
+            _transcript.AppendLine($"[BOOK {info.BookNumber}] {info.Outcome}: {info.Summary}");
 
             if (!_options.Quiet)
             {
@@ -267,6 +287,10 @@ namespace PathOfTheInfiniteSimulator
                 TotalFailures = _books.Count(book => !book.Success),
                 TotalDeaths = _books.Count(book => book.Outcome.Equals("death", StringComparison.OrdinalIgnoreCase)),
                 HealthAlerts = _healthAlerts,
+                AgentTurns = Story?.AgentTurns ?? 0,
+                AgentToolCalls = Story?.AgentToolCalls ?? 0,
+                FallbackChoiceSets = Story?.FallbackChoiceSets ?? 0,
+                Transcript = _transcript.ToString(),
                 AverageTurns = _books.Count == 0 ? 0 : _books.Average(book => book.Turns),
                 FinalCharacter = new SimulationCharacterState(
                     _game.CharacterSheet.Level,

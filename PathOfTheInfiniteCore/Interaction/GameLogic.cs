@@ -30,7 +30,7 @@ namespace PathOfTheInfiniteCore.Interaction
         public const int StartingGold = 30;
         public const int ExtraPlayerPointsPerBook = 4; //+roll
         public const int ReduceHealthEveryNthTurn = 2;
-        public const int TargetTurns = 20; // story driven by agent.
+        public const int TargetTurns = 40; // story driven by agent.
         public const int EndingWarningTurns = 5;
         public const int EndingGraceTurns = 5; // allow the model time to write a real conclusion
         

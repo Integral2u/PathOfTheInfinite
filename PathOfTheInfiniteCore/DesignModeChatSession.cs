@@ -27,10 +27,11 @@ namespace PathOfTheInfiniteCore
         public StoryArcWriterTools StoryArcWriterTools => StoryEngine.StoryArcWriterTools;
         public DungeonMasterTools DungeonMasterTools => StoryEngine.DungeonMasterTools;
         public BattleNarratorTools BattleNarratorTools => StoryEngine.BattleNarratorTools;
-        public CheckNarratorTools CheckNarratorTools => StoryEngine.CheckNarratorTools;
 
         public int LastPrefillTokenCount => 0;
         public Func<string, JsonObject, CancellationToken, Task<ToolRequestResult>>? ProcessToolRequest { get; set; }
+        public string? ToolDefinitionsJson { get; set; }
+        public ToolCallRecoveryMode ToolCallRecovery { get; set; } = ToolCallRecoveryMode.Lenient;
         public int MaxTokens { get; set; }
         public int MaxNewTokens { get; set; }
         public float Temperature { get; set; }

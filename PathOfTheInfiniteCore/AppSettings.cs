@@ -10,14 +10,12 @@ namespace PathOfTheInfiniteCore
         public string? DefaultModelFolder { get; set; }
         public AgentOptions? StoryArcWriterModel { get; set; }
         public AgentOptions? DungeonMasterModel { get; set; }
-        public AgentOptions? CheckNarratorModel { get; set; }
         public AgentOptions? BattleNarratorModel { get; set; }
         public AgentOptions? CompactorModel { get; set; }
         public AgentOptions? GetAgentOptions(AgentTypes agentType) => agentType switch
         {
             AgentTypes.StoryArcWriter => StoryArcWriterModel,
             AgentTypes.DungeonMaster => DungeonMasterModel,
-            AgentTypes.CheckNarrator => CheckNarratorModel,
             AgentTypes.BattleNarrator => BattleNarratorModel,
             AgentTypes.Compactor => CompactorModel,
             _ => throw new ArgumentException(null, nameof(agentType)),
@@ -31,9 +29,6 @@ namespace PathOfTheInfiniteCore
                     break;
                 case AgentTypes.DungeonMaster:
                     DungeonMasterModel = agentOptions;
-                    break;
-                case AgentTypes.CheckNarrator:
-                    CheckNarratorModel = agentOptions;
                     break;
                 case AgentTypes.BattleNarrator:
                     BattleNarratorModel = agentOptions;

@@ -1,12 +1,28 @@
-﻿using SharpMind.Inference;
+using SharpMind.Inference;
+using SharpMind.Inference.Chat;
 namespace PathOfTheInfiniteCore
 {
     public class AgentOptions : IEquatable<AgentOptions>
     {
+        /// <summary>
+        /// Upper bound for an agent that must emit a valid tool call. Saved
+        /// settings may still carry a creative temperature; the session clamps
+        /// it so a tool name and its JSON shape stay stable. Measured on
+        /// Qwen2.5-1.5B/3B: greedy (0.0) produced clean multi-line choices
+        /// every time, while 0.4 sometimes comma-joined two choices into one.
+        /// </summary>
+        public const float MaxToolCallingTemperature = 0.2f;
+
         public string? ModelPath { get; set; }
+        public int MaxTokens { get; set; } = 4096;
         public int MaxToolCallsPerTurn { get; set; }
         public SamplingConfig Sampling { get; set; } = SamplingConfig.Llama3Chat;
         public GenerationConfig Generation { get; set; } = GenerationConfig.Default;
+        /// <summary>
+        /// Structural tool-call recovery policy. Lenient by default; set Strict
+        /// per agent/session to accept only the model's native call format.
+        /// </summary>
+        public ToolCallRecoveryMode ToolCallRecovery { get; set; } = ToolCallRecoveryMode.Lenient;
 
         /// <summary>
         /// Gets defaults for differnet agents, this is a prime vector for improving output.
@@ -26,15 +42,8 @@ namespace PathOfTheInfiniteCore
             AgentTypes.DungeonMaster => new AgentOptions()
             {
                 ModelPath = modelPath,
-                MaxToolCallsPerTurn = 40,
-                Sampling = SamplingConfig.Creative,
-                Generation = GenerationConfig.Default
-            },
-            AgentTypes.CheckNarrator => new AgentOptions()
-            {
-                ModelPath = modelPath,
-                MaxToolCallsPerTurn = 0,
-                Sampling = SamplingConfig.Creative,
+                MaxToolCallsPerTurn = 8,
+                Sampling = SamplingConfig.ToolCalling,
                 Generation = GenerationConfig.Default
             },
             AgentTypes.BattleNarrator => new AgentOptions()
@@ -65,12 +74,12 @@ namespace PathOfTheInfiniteCore
             if (other is null) return false;
             if (ReferenceEquals(this, other)) return true; // Optimization
 
-            return ModelPath == other.ModelPath && MaxToolCallsPerTurn == other.MaxToolCallsPerTurn && Sampling == other.Sampling && Generation == other.Generation;
+            return ModelPath == other.ModelPath && MaxTokens == other.MaxTokens && MaxToolCallsPerTurn == other.MaxToolCallsPerTurn && Sampling == other.Sampling && Generation == other.Generation && ToolCallRecovery == other.ToolCallRecovery;
         }
 
         // 2. Override the standard Object.Equals
         public override bool Equals(object? obj) => Equals(obj as AgentOptions);
-        public override int GetHashCode() => HashCode.Combine(ModelPath, MaxToolCallsPerTurn, Sampling, Generation);
+        public override int GetHashCode() => HashCode.Combine(ModelPath, MaxTokens, MaxToolCallsPerTurn, Sampling, Generation, ToolCallRecovery);
 
         // 4. Overload the == operator
         public static bool operator ==(AgentOptions? left, AgentOptions? right)

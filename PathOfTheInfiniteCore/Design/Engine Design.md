@@ -11,7 +11,7 @@ The UI in this case is a WPF Application whi passes an interface of itself to th
 | **GameState** | Enum | Indicates current state
 | **IMainWindow** | Interface | Keeps track of UI State and provides UI control, graphics, audio or state setting.
 | **GameEngine** | Class | Controls the UI, Game state, Settings, IO, Model and Inference handling
-| **Settings** | Class(Serializable) | Keeps records of preferences and system setting, Contains model info for "Story Arc Writer", "Dungeon Master", "Check Narrator" , "Battle Narrator". Generally all models would be the same but could be overriden however "Dungeon Master" must have Tool Calling, recomend TEST command
+| **Settings** | Class(Serializable) | Keeps records of preferences and system setting, Contains model info for "Story Arc Writer", "Dungeon Master", "Battle Narrator", and "Compactor". Generally all models would be the same but could be overriden however "Dungeon Master" must have Tool Calling, recomend TEST command
 
 Process
 **MainWindow** is constructed, constructs the GameEngine passing the MainWindows Interface and after initialization an on_loaded event is created to call the 'GameEngine' 'Initialize' method to take control. Must adivise GameEngine on closure of app.

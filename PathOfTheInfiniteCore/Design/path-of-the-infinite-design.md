@@ -37,7 +37,6 @@ doesn't relax it — the orchestrator, not any agent, decides which agent runs n
 |---|---|---|
 | **Story Arc Writer** | Scene-setting prose, pacing | *none* |
 | **Dungeon Master** | Decision points, deciding when a check/combat/beat is needed | `present_choices`, `begin_combat`, `update_inventory`, `update_stats`, `check_flag`, `set_flag`, `end_adventure` |
-| **Check Narrator** | One narration pass over an already-resolved skill check | *none* |
 | **Battle Narrator** | One narration pass over an already-resolved combat outcome | *none* |
 
 `resolve_check` moves off the Dungeon Master's list to the harness-resolved pattern below,

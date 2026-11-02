@@ -32,8 +32,6 @@
                 <RowDefinition/>
                 <RowDefinition/>
                 <RowDefinition/>
-                <RowDefinition/>
-                
             </Grid.RowDefinitions>
             <TextBlock VerticalAlignment="Center" Text="Story Arcs: " Foreground="#28211A" FontFamily="Georgia" FontSize="18"/>
             <TextBlock x:Name="ModelTextStoryArcWriter" Grid.Column="1" VerticalAlignment="Center" Text="Not found!" Foreground="#28211A" FontFamily="Georgia" FontSize="18" />
@@ -43,17 +41,13 @@
             <TextBlock x:Name="ModelTextDungeonMaster"  Grid.Row="1" Grid.Column="1" VerticalAlignment="Center" Text="Not found!" Foreground="#28211A" FontFamily="Georgia" FontSize="18"/>
             <controls:SmallSimpleButton Grid.Row="1" Grid.Column="2" Text="FIND" OnClick="FindDungeonMasterButton"/>
 
-            <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Check Narrator: " Foreground="#28211A" FontFamily="Georgia" FontSize="18"/>
-            <TextBlock x:Name="ModelTextCheckNarrator"  Grid.Row="2" Grid.Column="1" VerticalAlignment="Center" Text="Not found!" Foreground="#28211A" FontFamily="Georgia" FontSize="18"/>
-            <controls:SmallSimpleButton Grid.Row="2" Grid.Column="2" Text="FIND" OnClick="FindCheckNarratorButton"/>
+            <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="Battle Narrator: " Foreground="#28211A" FontFamily="Georgia" FontSize="18"/>
+            <TextBlock x:Name="ModelTextBattleNarrator" Grid.Row="2" Grid.Column="1" VerticalAlignment="Center" Text="Not found!" Foreground="#28211A" FontFamily="Georgia" FontSize="18"/>
+            <controls:SmallSimpleButton Grid.Row="2" Grid.Column="2" Text="FIND" OnClick="FindBattleNarratorButton"/>
 
-            <TextBlock Grid.Row="3" VerticalAlignment="Center" Text="Battle Narrator: " Foreground="#28211A" FontFamily="Georgia" FontSize="18"/>
-            <TextBlock x:Name="ModelTextBattleNarrator" Grid.Row="3" Grid.Column="1" VerticalAlignment="Center" Text="Not found!" Foreground="#28211A" FontFamily="Georgia" FontSize="18"/>
-            <controls:SmallSimpleButton Grid.Row="3" Grid.Column="2" Text="FIND" OnClick="FindBattleNarratorButton"/>
-
-            <TextBlock Grid.Row="4" VerticalAlignment="Center" Text="Compactor: " Foreground="#28211A" FontFamily="Georgia" FontSize="18"/>
-            <TextBlock x:Name="ModelTextCompactor" Grid.Row="4" Grid.Column="1" VerticalAlignment="Center" Text="Not found!" Foreground="#28211A" FontFamily="Georgia" FontSize="18"/>
-            <controls:SmallSimpleButton Grid.Row="4" Grid.Column="2" Text="FIND" OnClick="FindCompactorButton"/>
+            <TextBlock Grid.Row="3" VerticalAlignment="Center" Text="Compactor: " Foreground="#28211A" FontFamily="Georgia" FontSize="18"/>
+            <TextBlock x:Name="ModelTextCompactor" Grid.Row="3" Grid.Column="1" VerticalAlignment="Center" Text="Not found!" Foreground="#28211A" FontFamily="Georgia" FontSize="18"/>
+            <controls:SmallSimpleButton Grid.Row="3" Grid.Column="2" Text="FIND" OnClick="FindCompactorButton"/>
         </Grid>
         <controls:SimpleButton HorizontalAlignment="Right" x:Name="RestartButton" IsEnabled="False" Text="RESTART" Grid.Row="5" OnClick="RestartButton_OnClick"/>
     </StackPanel>

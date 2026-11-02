@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using PathOfTheInfinite.States;
 using PathOfTheInfiniteCore;
 using System;
@@ -57,9 +57,6 @@ namespace PathOfTheInfinite.States
                             break;
                         case AgentTypes.DungeonMaster:
                             if (ModelTextDungeonMaster.Text == missing || !ModelTextStoryArcWriter.Text.Equals(defaultModel, StringComparison.InvariantCultureIgnoreCase)) anyMissingOrNotDefault = true;
-                            break;
-                        case AgentTypes.CheckNarrator:
-                            if (ModelTextCheckNarrator.Text == missing || !ModelTextStoryArcWriter.Text.Equals(defaultModel, StringComparison.InvariantCultureIgnoreCase)) anyMissingOrNotDefault = true;
                             break;
                         case AgentTypes.BattleNarrator:
                             if (ModelTextBattleNarrator.Text == missing || !ModelTextStoryArcWriter.Text.Equals(defaultModel, StringComparison.InvariantCultureIgnoreCase)) anyMissingOrNotDefault = true;
@@ -124,9 +121,6 @@ namespace PathOfTheInfinite.States
                     case AgentTypes.DungeonMaster:
                         if (t == agentType) ModelTextDungeonMaster.Text = name;
                         break;
-                    case AgentTypes.CheckNarrator:
-                        if (t == agentType) ModelTextCheckNarrator.Text = name;
-                        break;
                     case AgentTypes.BattleNarrator:
                         if (t == agentType) ModelTextBattleNarrator.Text = name;
                         break;
@@ -178,21 +172,6 @@ namespace PathOfTheInfinite.States
                             }
                         }
                         break;
-                    case AgentTypes.CheckNarrator:
-                        if (all)
-                        {
-                            OnModelUpdate?.Invoke(t, model);
-                            ModelTextCheckNarrator.Text = name;
-                        }
-                        else if (t == agentType || ModelTextCheckNarrator.Text == missing)
-                        {
-                            if (!ModelTextCheckNarrator.Text.Equals(name, StringComparison.InvariantCultureIgnoreCase))
-                            {
-                                OnModelUpdate?.Invoke(t, model);
-                                ModelTextCheckNarrator.Text = name;
-                            }
-                        }
-                        break;
                     case AgentTypes.BattleNarrator:
                         if (all)
                         {
@@ -238,14 +217,6 @@ namespace PathOfTheInfinite.States
             else
             {
                 RestartButton.IsEnabled = true;
-            }
-        }
-        private void FindCheckNarratorButton(object sender, EventArgs e)
-        {
-            if (FindModel(out var model))
-            {
-                OnModelUpdate?.Invoke(AgentTypes.CheckNarrator, model!);
-                UpdateOtherModelsWith(AgentTypes.CheckNarrator, model!);
             }
         }
         private void FindBattleNarratorButton(object sender, EventArgs e)

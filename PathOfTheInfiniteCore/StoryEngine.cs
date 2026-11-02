@@ -1,4 +1,4 @@
-﻿using PathOfTheInfiniteCore.Agents;
+using PathOfTheInfiniteCore.Agents;
 using PathOfTheInfiniteCore.Interaction;
 using PathOfTheInfiniteCore.States;
 using PathOfTheInfiniteCore.World;
@@ -25,11 +25,9 @@ namespace PathOfTheInfiniteCore
 
         private IChatSession? StoryArcWriter;
         private IChatSession? DungeonMaster;
-        private IChatSession? CheckNarrator;
         private IChatSession? BattleNarrator;
         private IChatSession? Compactor;
         private ChatSessionSnapshot? _dungeonMasterBase;
-        private ChatSessionSnapshot? _checkNarratorBase;
         private ChatSessionSnapshot? _battleNarratorBase;
         private string _lastScene = string.Empty;
         private string _lastResult = string.Empty;
@@ -37,6 +35,11 @@ namespace PathOfTheInfiniteCore
         private string _pendingOutcome = string.Empty;
         private bool _adventureEnded;
         private bool _postActionPending;
+        public int AgentTurns { get; private set; }
+        public int AgentToolCalls { get; private set; }
+        public int FallbackChoiceSets { get; private set; }
+        public Action<string>? Trace { get; set; }
+        public bool SkipWarmup { get; set; }
 
         private static readonly Func<string, JsonObject, CancellationToken, Task<ToolRequestResult>> ReturnToCaller =
             static (_, _, _) => Task.FromResult(ToolRequestResult.ReturnToCaller());
@@ -50,12 +53,9 @@ namespace PathOfTheInfiniteCore
         public DungeonMasterTools DungeonMasterTools => dungeonMasterTools ??= new DungeonMasterTools(this, GameEngine.DesignMode, OnStoryArcWriterEvent);
         private BattleNarratorTools battleNarratorTools;
         public BattleNarratorTools BattleNarratorTools => battleNarratorTools ??= new BattleNarratorTools(this, GameEngine.DesignMode, OnBattleNarratorEvent);
-        private CheckNarratorTools checkNarratorTools;
-        public CheckNarratorTools CheckNarratorTools => checkNarratorTools ??= new CheckNarratorTools(this, GameEngine.DesignMode, OnCheckNarratorEvent);
 
         public IChatSession GetStoryArcWriter() => EnsureSession(ref StoryArcWriter, AgentTypes.StoryArcWriter);
         public IChatSession GetDungeonMaster(bool fromLoad) => EnsureSession(ref DungeonMaster, AgentTypes.DungeonMaster);
-        public IChatSession GetCheckNarrator() => EnsureSession(ref CheckNarrator, AgentTypes.CheckNarrator);
         public IChatSession GetBattleNarrator(bool fromLoad) => EnsureSession(ref BattleNarrator, AgentTypes.BattleNarrator);
         public IChatSession GetCompactor() => EnsureSession(ref Compactor, AgentTypes.Compactor);
 
@@ -92,6 +92,7 @@ namespace PathOfTheInfiniteCore
             if (SaveGame.BookStart is null)
                 SaveGame.BookStart = CaptureBookStart();
 
+            Trace?.Invoke("BuildCaches start");
             var cacheLoaderPage = await GameStateView.SetLoadingView();
             GameStateView.OnCancelLoading = () => CancellationToken.Cancel();
             IProgress<float> cacheProgress = new Progress<float>(cacheLoaderPage.SetProgress);
@@ -101,12 +102,14 @@ namespace PathOfTheInfiniteCore
                 CancellationToken.Cancel();
                 return;
             }
+            Trace?.Invoke("BuildCaches done");
 
             GameStateView.OnBegin = () => _input.Writer.TryWrite(new StoryInput(null, null));
             GameStateView.OnChoiceSelected = choice => _input.Writer.TryWrite(new StoryInput(choice, null));
             GameStateView.ContinueWithPrompt = prompt => _input.Writer.TryWrite(new StoryInput(null, prompt));
             GameStateView.OnTestCompleteRequested = outcome => _input.Writer.TryWrite(new StoryInput(null, null, outcome));
             GameStateView.SetStartView();
+            Trace?.Invoke("Start view ready");
 
             try
             {
@@ -159,27 +162,18 @@ namespace PathOfTheInfiniteCore
                 });
             }
 
-            var suggestions = await GetSuggestionsAsync(_lastScene, ct);
-            var choices = await GetChoicesAsync(_lastScene, suggestions, ct);
+            var choices = await GetChoicesAsync(_lastScene, ct);
             SaveGame.CurrentState = InteractionState.CHOICE;
             SaveGame.ChoiceState = choices;
             await GameStateView.ShowChoicesAsync(choices);
             SaveGame.Save(SaveGame.AutoSaveFile, out _);
         }
 
-        private async Task<List<ChoiceOption>> GetSuggestionsAsync(string scene, CancellationToken ct)
-        {
-            var session = GetCheckNarrator();
-            var baseSnapshot = _checkNarratorBase ??= CreateBase(session);
-            var turn = await InvokeAgentAsync(session, baseSnapshot, BuildSuggestPrompt(scene), appendToStory: false, ct);
-            return ReadChoiceOptions(turn.ToolCall, "suggest_options");
-        }
-
-        private async Task<ChoiceState> GetChoicesAsync(string scene, List<ChoiceOption> suggestions, CancellationToken ct)
+        private async Task<ChoiceState> GetChoicesAsync(string scene, CancellationToken ct)
         {
             var session = GetDungeonMaster(false);
             var baseSnapshot = _dungeonMasterBase ??= CreateBase(session);
-            var turn = await InvokeAgentAsync(session, baseSnapshot, BuildChoosePrompt(scene, suggestions), appendToStory: true, ct);
+            var turn = await InvokeAgentAsync(session, baseSnapshot, BuildChoosePrompt(scene), appendToStory: true, ct);
             var options = ReadChoiceOptions(turn.ToolCall, "present_choices");
             options = options
                 .Where(option => ChoiceRules.For(option.ActionType).Consume != ConsumeScope.Book
@@ -188,7 +182,10 @@ namespace PathOfTheInfiniteCore
             if (options.Any(option => option.ActionType == ActionType.Battle))
                 options = options.Where(option => option.ActionType != ActionType.Chance).ToList();
             if (options.Count == 0)
+            {
+                FallbackChoiceSets++;
                 options = [new ChoiceOption("continue", "Continue", new StoryAction())];
+            }
 
             var prompt = turn.ToolCall?["arguments"] is JsonObject args
                 ? ReadString(args, "prompt") ?? "What do you do?"
@@ -199,21 +196,10 @@ namespace PathOfTheInfiniteCore
                 .Select(option => option.Action)
                 .OfType<BattleAction>()
                 .FirstOrDefault();
-            options = ApplyPendingBattleAvailability(options);
+            options = ChoiceSetRepair.ApplyPendingBattleAvailability(options, SaveGame.PendingBattle);
+            options = ChoiceSetRepair.EnsurePlayable(options, SaveGame.PendingBattle, Trace);
 
             return new ChoiceState { Prompt = prompt, Options = options };
-        }
-
-        private List<ChoiceOption> ApplyPendingBattleAvailability(List<ChoiceOption> options)
-        {
-            if (SaveGame.PendingBattle is null)
-                return options;
-
-            return options
-                .Select(option => ChoiceRules.For(option.ActionType).CanResolvePendingBattle
-                    ? option
-                    : option with { Enabled = false })
-                .ToList();
         }
 
         private async Task PresentAfterActionChoicesAsync(string result, CancellationToken ct)
@@ -240,7 +226,10 @@ namespace PathOfTheInfiniteCore
             if (options.Any(option => option.ActionType == ActionType.Battle))
                 options = options.Where(option => option.ActionType != ActionType.Chance).ToList();
             if (options.Count == 0)
+            {
+                FallbackChoiceSets++;
                 options = [new ChoiceOption("continue", "Continue", new StoryAction())];
+            }
             if (!options.Any(option => option.ActionType == ActionType.Story
                     && option.Label.Contains("continue", StringComparison.OrdinalIgnoreCase)))
             {
@@ -256,7 +245,8 @@ namespace PathOfTheInfiniteCore
                 .Select(option => option.Action)
                 .OfType<BattleAction>()
                 .FirstOrDefault();
-            options = ApplyPendingBattleAvailability(options);
+            options = ChoiceSetRepair.ApplyPendingBattleAvailability(options, SaveGame.PendingBattle);
+            options = ChoiceSetRepair.EnsurePlayable(options, SaveGame.PendingBattle, Trace);
 
             SaveGame.CurrentState = InteractionState.CHOICE;
             SaveGame.ChoiceState = new ChoiceState { Prompt = promptText, Options = options };
@@ -438,31 +428,29 @@ namespace PathOfTheInfiniteCore
             }
         }
 
-        private async Task<InteractionOutcome> ResolveActionAsync(ChoiceOption choice, CancellationToken ct)
+        private Task<InteractionOutcome> ResolveActionAsync(ChoiceOption choice, CancellationToken ct)
         {
             SaveGame.CurrentState = InteractionState.GENERATING;
-            var session = GetCheckNarrator();
-            var baseSnapshot = _checkNarratorBase ??= CreateBase(session);
-            var turn = await InvokeAgentAsync(session, baseSnapshot, BuildResolvePrompt(choice), appendToStory: true, ct);
 
-            if (turn.ToolCall?["tool"]?.GetValue<string>() == "request_check"
-                && turn.ToolCall["arguments"] is JsonObject args)
+            if (choice.Action is CheckAction checkAction)
             {
-                var stat = ReadString(args, "stat") ?? (choice.Action as CheckAction)?.Stat ?? "Skill";
-                var difficulty = ReadInt(args, "difficulty") ?? (choice.Action as CheckAction)?.Difficulty ?? 9;
-                var check = _logic.ResolveCheck(SaveGame.CharacterSheet, stat, difficulty);
-                var summary = $"roll {check.Roll} + {check.StatValue} vs {difficulty} -> {(check.Success ? "success" : "failure")} (margin {check.Margin})";
-                var narratePrompt = Phase("NARRATE", $"""
-                    The action "{choice.Label}" was tested: {summary}.
-                    Narrate the outcome in 1-2 sentences.
-                    """);
-                var narration = await InvokeAgentAsync(session, baseSnapshot, narratePrompt, appendToStory: true, ct);
-                var text = string.IsNullOrWhiteSpace(narration.Text) ? summary : $"{summary}\n{narration.Text}";
-                return new InteractionOutcome(text, check.Success);
+                var stat = checkAction.Stat;
+                var resolvedStat = stat.ToLowerInvariant() switch
+                {
+                    "health" => "Health",
+                    "skill" => "Skill",
+                    "stamina" => "Stamina",
+                    "luck" => "Luck",
+                    _ => "Skill"
+                };
+                var check = _logic.ResolveCheck(SaveGame.CharacterSheet, resolvedStat, checkAction.Difficulty);
+                var summary = $"{choice.Label}: roll {check.Roll} + {check.StatValue} vs {checkAction.Difficulty} -> {(check.Success ? "success" : "failure")} (margin {check.Margin})";
+                return Task.FromResult(new InteractionOutcome(summary, check.Success));
             }
 
-            var prose = string.IsNullOrWhiteSpace(turn.Text) ? "The action resolves." : turn.Text;
-            return new InteractionOutcome(prose, choice.ActionType == ActionType.Check ? true : null);
+            var hint = (choice.Action as StoryAction)?.Hint;
+            var result = string.IsNullOrWhiteSpace(hint) ? $"{choice.Label}." : hint;
+            return Task.FromResult(new InteractionOutcome(result));
         }
 
         private async Task<InteractionOutcome> RunBattleAsync(BattleAction action, CancellationToken ct)
@@ -837,7 +825,6 @@ namespace PathOfTheInfiniteCore
             }
 
             _dungeonMasterBase = null;
-            _checkNarratorBase = null;
             _battleNarratorBase = null;
             GameStateView.SetStartView();
             SaveGame.Save(SaveGame.AutoSaveFile, out _);
@@ -845,34 +832,28 @@ namespace PathOfTheInfiniteCore
 
         private async Task DisposeAgentsForNewBookAsync()
         {
-            if (StoryArcWriter is not null)
+            async Task CloseAsync(IChatSession? session)
             {
-                await StoryArcWriter.DisposeAsync();
-                StoryArcWriter = null;
-            }
-            if (DungeonMaster is not null)
-            {
-                await DungeonMaster.DisposeAsync();
-                DungeonMaster = null;
-            }
-            if (CheckNarrator is not null)
-            {
-                await CheckNarrator.DisposeAsync();
-                CheckNarrator = null;
-            }
-            if (BattleNarrator is not null)
-            {
-                await BattleNarrator.DisposeAsync();
-                BattleNarrator = null;
-            }
-            if (Compactor is not null)
-            {
-                await Compactor.DisposeAsync();
-                Compactor = null;
+                if (session is null) return;
+                try
+                {
+                    await session.DisposeAsync();
+                }
+                catch
+                {
+                }
             }
 
+            await CloseAsync(StoryArcWriter);
+            await CloseAsync(DungeonMaster);
+            await CloseAsync(BattleNarrator);
+            await CloseAsync(Compactor);
+            StoryArcWriter = null;
+            DungeonMaster = null;
+            BattleNarrator = null;
+            Compactor = null;
+
             _dungeonMasterBase = null;
-            _checkNarratorBase = null;
             _battleNarratorBase = null;
         }
 
@@ -933,7 +914,6 @@ namespace PathOfTheInfiniteCore
             SaveGame.ShopState = null;
             SaveGame.StoryArcWriterSnapshot = null;
             SaveGame.DungeonMasterSnapshot = null;
-            SaveGame.CheckNarratorSnapshot = null;
             SaveGame.BattleNarratorSnapshot = null;
             SaveGame.CompactorSnapshot = null;
             _lastScene = string.Empty;
@@ -1079,14 +1059,18 @@ namespace PathOfTheInfiniteCore
 
         private int TargetTurns => GameLogic.TargetTurns;
 
-        private string EndingGuidance()
+        private string EndingGuidance(bool canEndWithTool = true)
         {
             var target = TargetTurns;
             var warning = Math.Max(1, target - GameLogic.EndingWarningTurns);
             var hardEnd = target + GameLogic.EndingGraceTurns;
 
             if (SaveGame.Turn >= hardEnd)
-                return $"[ENDING] Turn {SaveGame.Turn}/{target}. The story must reach its conclusion now. Call end_adventure.";
+            {
+                return canEndWithTool
+                    ? $"[ENDING] Turn {SaveGame.Turn}/{target}. The story must reach its conclusion now. Call end_adventure."
+                    : $"[ENDING] Turn {SaveGame.Turn}/{target}. Bring the story to its final conclusion now.";
+            }
 
             if (SaveGame.Turn >= target)
                 return $"[ENDING-WARNING] Turn {SaveGame.Turn}/{target}. The target has been reached. Wrap up the current arc and finish the story within {hardEnd - SaveGame.Turn} more turn(s).";
@@ -1113,17 +1097,17 @@ namespace PathOfTheInfiniteCore
                 Last result:
                 {(string.IsNullOrWhiteSpace(_lastResult) ? "none" : _lastResult)}
 
-                {EndingGuidance()}
+                {EndingGuidance(false)}
 
                 Write the next scene in 2-4 short paragraphs and end at a decision point.
                 """);
         }
 
-        private string BuildSuggestPrompt(string scene)
+        private string BuildChoosePrompt(string scene)
         {
             var sheet = SaveGame.CharacterSheet;
             var summary = string.Join("\n", SaveGame.Story.Summary.TakeLast(8));
-            return Phase("SUGGEST", $"""
+            return Phase("CHOOSE", $"""
                 Scene:
                 {scene}
 
@@ -1133,45 +1117,10 @@ namespace PathOfTheInfiniteCore
                 Story so far:
                 {summary}
 
-                Suggest 0-3 actions that use the scene and the character's situational items or abilities. Call suggest_options.
-                """);
-        }
-
-        private string BuildChoosePrompt(string scene, List<ChoiceOption> suggestions)
-        {
-            var suggested = suggestions.Count == 0
-                ? "none"
-                : string.Join("\n", suggestions.Select(s => $"- {s.Id}: {s.Label} ({s.ActionType}; {DescribeAction(s.Action)})"));
-
-            return Phase("CHOOSE", $"""
-                Scene:
-                {scene}
-
-                Check Narrator suggestions:
-                {suggested}
-
                 {EndingGuidance()}
 
-                Present the player's choices with present_choices. You may include, exclude, or add options.
-                Action types: story, check, chance, battle, shop, end.
-                """);
-        }
-
-        private string BuildResolvePrompt(ChoiceOption choice)
-        {
-            var sheet = SaveGame.CharacterSheet;
-            return Phase("RESOLVE", $"""
-                Scene:
-                {_lastScene}
-
-                Player action: {choice.Label}
-                Action type: {choice.ActionType}
-                Detail: {DescribeAction(choice.Action)}
-                Abilities: {string.Join(", ", sheet.Abilities)}
-                Situational items: {SituationalItems()}
-
-                If the outcome is certain, narrate it in 1-2 sentences.
-                If success is uncertain, call request_check with a stat and difficulty.
+                Present the player's choices with present_choices. Use one choice per line: id|label|actionType|detail.
+                You may include, exclude, or add options. Action types: story, check, chance, battle, shop, end.
                 """);
         }
 
@@ -1233,17 +1182,27 @@ namespace PathOfTheInfiniteCore
 
         private static string Phase(string phase, string body) => $"[PHASE:{phase}]\n{body}";
 
-        private static List<ChoiceOption> ReadChoiceOptions(JsonObject? call, string toolName)
+        private List<ChoiceOption> ReadChoiceOptions(JsonObject? call, string toolName)
         {
             if (call?["tool"]?.GetValue<string>() != toolName) return [];
             if (call["arguments"] is not JsonObject args) return [];
-            return ChoiceOptionParser.ParseMany(
-                    ReadStringList(args["ids"]),
-                    ReadStringList(args["labels"]),
-                    ReadStringList(args["actionTypes"]),
-                    ReadStringList(args["details"]))
+
+            var parsed = ChoiceOptionParser.ParseArguments(args);
+            if (parsed.Rejected > 0)
+                Trace?.Invoke($"Choice parse rejected {parsed.Rejected} option(s)");
+
+            var options = parsed.Options
                 .Where(option => option.ActionType != ActionType.End && !IsAbandonOption(option))
                 .ToList();
+
+            if (options.Count == 0)
+            {
+                var raw = args.ToJsonString();
+                if (raw.Length > 400) raw = raw[..400] + "...";
+                Trace?.Invoke($"present_choices returned no usable options: {raw}");
+            }
+
+            return options;
         }
 
         private static bool IsAbandonOption(ChoiceOption option)
@@ -1276,6 +1235,8 @@ namespace PathOfTheInfiniteCore
 
         private async Task<AgentTurn> InvokeAgentAsync(IChatSession session, ChatSessionSnapshot? baseSnapshot, string prompt, bool appendToStory, CancellationToken ct)
         {
+            var started = DateTime.UtcNow;
+            Trace?.Invoke($"Agent turn start ({prompt.Length} chars)");
             if (baseSnapshot is not null)
             {
                 session.LoadSnapshot(baseSnapshot);
@@ -1302,6 +1263,12 @@ namespace PathOfTheInfiniteCore
                 }
             }
 
+            AgentTurns++;
+            if (toolCall is not null)
+                AgentToolCalls++;
+
+            var toolName = toolCall?["tool"]?.GetValue<string>() ?? "none";
+            Trace?.Invoke($"Agent turn done ({DateTime.UtcNow - started:g}, tool={toolName}, text={text.Length} chars)");
             return new AgentTurn(text.ToString().Trim(), toolCall);
         }
 
@@ -1313,19 +1280,17 @@ namespace PathOfTheInfiniteCore
 
         private bool BuildCaches(bool debug, CancellationTokenSource cancellationToken, IProgress<float> progress, out string[] errors)
         {
-            var totalP = 6f;
+            var totalP = 5f;
             var currentPWP = 0f;
             var currentSWP = 0f;
             var currentDMP = 0f;
-            var currentCNP = 0f;
             var currentBNP = 0f;
             var currentCP = 0f;
-            float GetProgress() => (currentPWP + currentSWP + currentDMP + currentCNP + currentBNP + currentCP) / totalP;
+            float GetProgress() => (currentPWP + currentSWP + currentDMP + currentBNP + currentCP) / totalP;
             ChatSession<StandardGeneratorBuilder<KVCacherBuilder>, KVCacherBuilder>? PrologueWritter = null;
             IProgress<float>? PrologueWriterProgress = new Progress<float>((p) => { currentPWP = p; progress.Report(GetProgress()); });
             IProgress<float>? StoryArcWriterProgress = new Progress<float>((p) => { currentSWP = p; progress.Report(GetProgress()); });
             IProgress<float>? DungeonMasterProgress = new Progress<float>((p) => { currentDMP = p; progress.Report(GetProgress()); });
-            IProgress<float>? CheckNarratorProgress = new Progress<float>((p) => { currentCNP = p; progress.Report(GetProgress()); });
             IProgress<float>? BattleNarratorProgress = new Progress<float>((p) => { currentBNP = p; progress.Report(GetProgress()); });
             IProgress<float>? CompactorProgress = new Progress<float>((p) => { currentCP = p; progress.Report(GetProgress()); });
             var errorList = new List<string>();
@@ -1350,18 +1315,21 @@ namespace PathOfTheInfiniteCore
                 IChatSession session,
                 Action<float> setSlot)
             {
-                session.PrefillProgress = f =>
+                if (!SkipWarmup)
                 {
-                    setSlot(0.6f + (float)f * 0.4f);
-                    progress.Report(GetProgress());
-                };
-                try
-                {
-                    Task.Run(session.WarmupPrefillAsync).GetAwaiter().GetResult();
-                }
-                finally
-                {
-                    session.PrefillProgress = null;
+                    session.PrefillProgress = f =>
+                    {
+                        setSlot(0.6f + (float)f * 0.4f);
+                        progress.Report(GetProgress());
+                    };
+                    try
+                    {
+                        Task.Run(session.WarmupPrefillAsync).GetAwaiter().GetResult();
+                    }
+                    finally
+                    {
+                        session.PrefillProgress = null;
+                    }
                 }
                 setSlot(1f);
                 progress.Report(GetProgress());
@@ -1377,9 +1345,15 @@ namespace PathOfTheInfiniteCore
                     error = "Expected model not found!";
                     return false;
                 }                
-                Compactor = new ChatSession<StandardGeneratorBuilder<KVCacherBuilder>, KVCacherBuilder>(model.Transformer, model.Tokenizer, model.Meta, AgentBuilders.GetCompactor(options.Sampling, this, debug, OnCompactorEvent), null, null, CompactorProgress, null, null, model.Formatter)
+                Compactor = new ChatSession<StandardGeneratorBuilder<KVCacherBuilder>, KVCacherBuilder>(model.Transformer, model.Tokenizer, model.Meta, AgentBuilders.GetCompactor(options.Sampling, this, debug, OnCompactorEvent), null, null, CompactorProgress, null, null, model.Formatter, maxCacheLen: options.MaxTokens)
                 {
                     MaxNewTokens = options.Generation.MaxNewTokens,
+                    MaxTokens = options.MaxTokens,
+                    MaxToolCallsPerTurn = options.MaxToolCallsPerTurn,
+                    Temperature = options.Sampling.Temperature,
+                    TopK = options.Sampling.TopK,
+                    TopP = options.Sampling.TopP,
+                    ToolCallRecovery = options.ToolCallRecovery,
                     StopTokenIds = options.Generation.StopTokenIds,
                     StopStrings = options.Generation.StopStrings,
                     RepetitionPenalty = options.Generation.RepetitionPenalty,
@@ -1400,9 +1374,15 @@ namespace PathOfTheInfiniteCore
                     return false;
                 }
 
-                StoryArcWriter = new ChatSession<StandardGeneratorBuilder<KVCacherBuilder>, KVCacherBuilder>(model.Transformer, model.Tokenizer, model.Meta, AgentBuilders.GetStoryArcWriter(options.Sampling, this, debug, OnStoryArcWriterEvent), null, null, StoryArcWriterProgress, null, null, model.Formatter)
+                StoryArcWriter = new ChatSession<StandardGeneratorBuilder<KVCacherBuilder>, KVCacherBuilder>(model.Transformer, model.Tokenizer, model.Meta, AgentBuilders.GetStoryArcWriter(options.Sampling, this, debug, OnStoryArcWriterEvent), null, null, StoryArcWriterProgress, null, null, model.Formatter, maxCacheLen: options.MaxTokens)
                 {
                     MaxNewTokens = options.Generation.MaxNewTokens,
+                    MaxTokens = options.MaxTokens,
+                    MaxToolCallsPerTurn = options.MaxToolCallsPerTurn,
+                    Temperature = options.Sampling.Temperature,
+                    TopK = options.Sampling.TopK,
+                    TopP = options.Sampling.TopP,
+                    ToolCallRecovery = options.ToolCallRecovery,
                     StopTokenIds = options.Generation.StopTokenIds,
                     StopStrings = options.Generation.StopStrings,
                     RepetitionPenalty = options.Generation.RepetitionPenalty,
@@ -1423,9 +1403,15 @@ namespace PathOfTheInfiniteCore
                     return false;
                 }
 
-                PrologueWritter = new ChatSession<StandardGeneratorBuilder<KVCacherBuilder>, KVCacherBuilder>(model.Transformer, model.Tokenizer, model.Meta, AgentBuilders.GetPrologueWriter(options.Sampling, this, debug, null), null, null, PrologueWriterProgress, null, null, model.Formatter, null, false)
+                PrologueWritter = new ChatSession<StandardGeneratorBuilder<KVCacherBuilder>, KVCacherBuilder>(model.Transformer, model.Tokenizer, model.Meta, AgentBuilders.GetPrologueWriter(options.Sampling, this, debug, null), null, null, PrologueWriterProgress, null, null, model.Formatter, null, false, maxCacheLen: options.MaxTokens)
                 {
                     MaxNewTokens = options.Generation.MaxNewTokens,
+                    MaxTokens = options.MaxTokens,
+                    MaxToolCallsPerTurn = options.MaxToolCallsPerTurn,
+                    Temperature = options.Sampling.Temperature,
+                    TopK = options.Sampling.TopK,
+                    TopP = options.Sampling.TopP,
+                    ToolCallRecovery = options.ToolCallRecovery,
                     StopTokenIds = options.Generation.StopTokenIds,
                     StopStrings = options.Generation.StopStrings,
                     RepetitionPenalty = options.Generation.RepetitionPenalty,
@@ -1444,9 +1430,19 @@ namespace PathOfTheInfiniteCore
                     return false;
                 }
 
-                DungeonMaster = new ChatSession<StandardGeneratorBuilder<KVCacherBuilder>, KVCacherBuilder>(model.Transformer, model.Tokenizer, model.Meta, AgentBuilders.GetDungeonMaster(options.Sampling, this, debug, OnDungeonMasterEvent), null, null, DungeonMasterProgress, null, null, model.Formatter)
+                var sampling = options.Sampling.Temperature > AgentOptions.MaxToolCallingTemperature
+                    ? options.Sampling with { Temperature = AgentOptions.MaxToolCallingTemperature }
+                    : options.Sampling;
+
+                DungeonMaster = new ChatSession<StandardGeneratorBuilder<KVCacherBuilder>, KVCacherBuilder>(model.Transformer, model.Tokenizer, model.Meta, AgentBuilders.GetDungeonMaster(sampling, this, debug, OnDungeonMasterEvent), null, null, DungeonMasterProgress, null, null, model.Formatter, maxCacheLen: options.MaxTokens)
                 {
                     MaxNewTokens = options.Generation.MaxNewTokens,
+                    MaxTokens = options.MaxTokens,
+                    MaxToolCallsPerTurn = options.MaxToolCallsPerTurn,
+                    Temperature = sampling.Temperature,
+                    TopK = sampling.TopK,
+                    TopP = sampling.TopP,
+                    ToolCallRecovery = options.ToolCallRecovery,
                     StopTokenIds = options.Generation.StopTokenIds,
                     StopStrings = options.Generation.StopStrings,
                     RepetitionPenalty = options.Generation.RepetitionPenalty,
@@ -1455,29 +1451,6 @@ namespace PathOfTheInfiniteCore
                 DungeonMaster.InitializeChat(DungeonMasterProgress);
                 if (SaveGame.DungeonMasterSnapshot != null) DungeonMaster.LoadSnapshot(SaveGame.DungeonMasterSnapshot);
                 SaveGame.DungeonMasterSnapshot = WarmupAndSnapshot(DungeonMaster, v => currentDMP = v);
-                return true;
-            }
-            bool BuildCheckNarrator(out string error)
-            {
-                error = string.Empty;
-                var options = GameEngine.AppSettings.CheckNarratorModel;
-                if (options == null || options.ModelPath == null || !GameEngine.Models.TryGetValue(Path.GetFileName(options.ModelPath).ToLower(), out var model))
-                {
-                    error = "Expected model not found!";
-                    return false;
-                }
-
-                CheckNarrator = new ChatSession<StandardGeneratorBuilder<KVCacherBuilder>, KVCacherBuilder>(model.Transformer, model.Tokenizer, model.Meta, AgentBuilders.GetCheckNarrator(options.Sampling, this, debug, OnCheckNarratorEvent), null, null, CheckNarratorProgress, null, null, model.Formatter)
-                {
-                    MaxNewTokens = options.Generation.MaxNewTokens,
-                    StopTokenIds = options.Generation.StopTokenIds,
-                    StopStrings = options.Generation.StopStrings,
-                    RepetitionPenalty = options.Generation.RepetitionPenalty,
-                    RepetitionWindow = options.Generation.RepetitionWindow
-                };
-                CheckNarrator.InitializeChat(CheckNarratorProgress);
-                if (SaveGame.CheckNarratorSnapshot != null) CheckNarrator.LoadSnapshot(SaveGame.CheckNarratorSnapshot);
-                SaveGame.CheckNarratorSnapshot = WarmupAndSnapshot(CheckNarrator, v => currentCNP = v);
                 return true;
             }
             bool BuildBattleNarrator(out string error)
@@ -1490,9 +1463,15 @@ namespace PathOfTheInfiniteCore
                     return false;
                 }
 
-                BattleNarrator = new ChatSession<StandardGeneratorBuilder<KVCacherBuilder>, KVCacherBuilder>(model.Transformer, model.Tokenizer, model.Meta, AgentBuilders.GetBattleNarrator(options.Sampling, this, debug, OnBattleNarratorEvent), null, null, BattleNarratorProgress, null, null, model.Formatter)
+                BattleNarrator = new ChatSession<StandardGeneratorBuilder<KVCacherBuilder>, KVCacherBuilder>(model.Transformer, model.Tokenizer, model.Meta, AgentBuilders.GetBattleNarrator(options.Sampling, this, debug, OnBattleNarratorEvent), null, null, BattleNarratorProgress, null, null, model.Formatter, maxCacheLen: options.MaxTokens)
                 {
                     MaxNewTokens = options.Generation.MaxNewTokens,
+                    MaxTokens = options.MaxTokens,
+                    MaxToolCallsPerTurn = options.MaxToolCallsPerTurn,
+                    Temperature = options.Sampling.Temperature,
+                    TopK = options.Sampling.TopK,
+                    TopP = options.Sampling.TopP,
+                    ToolCallRecovery = options.ToolCallRecovery,
                     StopTokenIds = options.Generation.StopTokenIds,
                     StopStrings = options.Generation.StopStrings,
                     RepetitionPenalty = options.Generation.RepetitionPenalty,
@@ -1507,6 +1486,7 @@ namespace PathOfTheInfiniteCore
             Task<ChatMessage[]>? turn = null;
             if (string.IsNullOrWhiteSpace(SaveGame.Prologue))
             {
+                Trace?.Invoke("Building prologue writer");
                 if (!BuildPrologueWriter(out e) || PrologueWritter is null)
                 {
                     if (!string.IsNullOrWhiteSpace(e)) errorList.Add(e);
@@ -1514,6 +1494,7 @@ namespace PathOfTheInfiniteCore
                     return false;
                 }
                 var prompt = AgentBuilders.GetPrologueFirstPrompt(this);
+                Trace?.Invoke("Generating prologue");
                                 turn = Task.Run(async () =>
                         {
                             // ONE turn (not StartChatAsync's infinite chat loop).
@@ -1531,11 +1512,12 @@ namespace PathOfTheInfiniteCore
                 progress.Report(GetProgress());
             }
 
+            Trace?.Invoke("Building agents");
             if (!BuildCompactor(out e)) errorList.Add(e);
             if (!BuildStoryArcWriter(out e)) errorList.Add(e);
             if (!BuildDungeonMaster(out e)) errorList.Add(e);
-            if (!BuildCheckNarrator(out e)) errorList.Add(e);
             if (!BuildBattleNarrator(out e)) errorList.Add(e);
+            Trace?.Invoke("Agents built");
 
             if (turn is not null)
             {
@@ -1554,8 +1536,9 @@ namespace PathOfTheInfiniteCore
 
                 currentPWP = 1f;
                 progress.Report(GetProgress());
+                Trace?.Invoke("Prologue ready");
 
-                // Dispose synchronously — no fire-and-forget Task.Run racing the session.
+                // Dispose synchronously ��� no fire-and-forget Task.Run racing the session.
                 try
                 {
                     PrologueWritter?.DisposeAsync().AsTask().GetAwaiter().GetResult();
@@ -1571,11 +1554,6 @@ namespace PathOfTheInfiniteCore
 
 
         private void OnBattleNarratorEvent(string obj)
-        {
-            throw new NotImplementedException();
-        }
-
-        private void OnCheckNarratorEvent(string obj)
         {
             throw new NotImplementedException();
         }
