@@ -15,12 +15,16 @@ namespace PathOfTheInfiniteCore
 {
     public sealed class GameEngine(IMainWindow Interface) : IDisposable
     {
+        /// <summary>
+        /// <c>false</c> runs every agent on its configured real model (the desktop
+        /// app's mode). <c>true</c> skips model loading and uses the scripted
+        /// <see cref="DesignModeChatSession"/> instead; the simulator sets this
+        /// when it runs without <c>--model</c>.
+        /// </summary>
         public static bool DesignMode = false;
         private static readonly HttpClient client = new();
-        public static string DefaultModelName = "qwen2.5-3b-instruct-q8_0.gguf";
-        //public static string DefaultModelName = "bge-small-en-v1.5-q8_0.gguf";
-        public static string DefaultModelUrl = "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q8_0.gguf?download=true";
-        //public static string DefaultModelUrl = "https://huggingface.co/ggml-org/bge-small-en-v1.5-Q8_0-GGUF/resolve/main/bge-small-en-v1.5-q8_0.gguf?download=true";
+        public static string DefaultModelName = "qwen2.5-1.5b-instruct-q8_0.gguf";
+        public static string DefaultModelUrl = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q8_0.gguf?download=true";        
 
         public SaveGame CurrentGame { get; private set; }
         public GameState State { get; private set; } = GameState.BOOTSTRAP;
@@ -86,11 +90,7 @@ namespace PathOfTheInfiniteCore
                     ct.ThrowIfCancellationRequested();
                     progress?.Report(index / count);
 
-                    var fmt = path.EndsWith("gguf", StringComparison.InvariantCultureIgnoreCase)
-                        ? ModelFormat.Gguf
-                        : path.EndsWith("smm", StringComparison.InvariantCultureIgnoreCase)
-                            ? ModelFormat.Smm
-                            : (ModelFormat?)null;
+                    var fmt = ResolveModelFormat(path);
                     if (fmt is null)
                     {
                         errorList.Add($"{name}: unsupported model format.");
@@ -144,6 +144,14 @@ namespace PathOfTheInfiniteCore
             errors = [.. errorList];
             return errorList.Count == 0 && Models.Count > 0;
         }
+
+        private static ModelFormat? ResolveModelFormat(string path)
+            => Path.GetExtension(path).ToLowerInvariant() switch
+            {
+                ".gguf" => ModelFormat.Gguf,
+                ".smm" => ModelFormat.Smm,
+                _ => null
+            };
 
         private bool ValidateModels()
         {
@@ -369,9 +377,7 @@ namespace PathOfTheInfiniteCore
                     if (IsCancelRequested()) { TerminateState(); return; }
                     if (Models.ContainsKey(m.Key)) { state.SetProgress(GetProgress(1)); continue; }
 
-                    ModelFormat? fmt = m.Value.EndsWith("gguf", StringComparison.InvariantCultureIgnoreCase) ?
-                        ModelFormat.Gguf : m.Value.EndsWith("gguf", StringComparison.InvariantCultureIgnoreCase) ?
-                        ModelFormat.Smm : null;
+                    ModelFormat? fmt = ResolveModelFormat(m.Value);
                     if (fmt == null) { state.SetProgress(GetProgress(1)); continue; }
                     var metaHelper = ModelFormatHelpers.GetModelMetaHelperFor((ModelFormat)fmt);
                     metaHelper.Load(m.Value, null, out ModelMetaData meta, out ModelConfig modelConfig, out Tokenizer? tokenizer);

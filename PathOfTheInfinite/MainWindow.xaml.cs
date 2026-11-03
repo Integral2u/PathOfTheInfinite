@@ -33,6 +33,7 @@ public partial class MainWindow : Window, IMainWindow
     public MainWindow()
     {
         InitializeComponent();
+        GameEngine.DesignMode = false; // Desktop app always runs real models.
         Engine = new GameEngine(this);
 
         Loaded += (_, _) =>
