@@ -1,4 +1,5 @@
 ﻿using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace PathOfTheInfiniteCore
 {
@@ -40,7 +41,13 @@ namespace PathOfTheInfiniteCore
             }
         }
 
-        private static readonly JsonSerializerOptions SerializerOptions = new() { WriteIndented = true };
+        private static readonly JsonSerializerOptions SerializerOptions = new()
+        {
+            WriteIndented = true,
+            // Write enum names ("Lenient", "Loose") so the settings file is
+            // editable by hand. Reading still accepts the old numeric values.
+            Converters = { new JsonStringEnumConverter() }
+        };
 
         public static AppSettings Load()
         {

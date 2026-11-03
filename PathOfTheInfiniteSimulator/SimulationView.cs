@@ -276,6 +276,8 @@ namespace PathOfTheInfiniteSimulator
                 Model = _options.ModelPath,
                 Seed = _options.Seed,
                 Strategy = _options.Strategy.ToString().ToLowerInvariant(),
+                ToolRecovery = _options.ToolRecovery.ToString().ToLowerInvariant(),
+                Deterministic = _options.Deterministic,
                 TargetBooks = _options.Books,
                 CompletedBooks = BooksCompleted,
                 Completed = BooksCompleted >= _options.Books && AbortReason is null,

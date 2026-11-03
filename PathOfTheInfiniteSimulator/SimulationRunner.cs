@@ -1,6 +1,7 @@
 using PathOfTheInfiniteCore;
 using PathOfTheInfiniteCore.Agents;
 using PathOfTheInfiniteCore.States;
+using SharpMind.Inference;
 using System.Diagnostics;
 
 namespace PathOfTheInfiniteSimulator
@@ -33,6 +34,9 @@ namespace PathOfTheInfiniteSimulator
                 foreach (var agentType in Enum.GetValues<AgentTypes>())
                 {
                     var agent = AgentOptions.GetDefaultFor(agentType, modelPath);
+                    agent.ToolCallRecovery = options.ToolRecovery;
+                    if (options.Deterministic)
+                        agent.Sampling = SamplingConfig.Greedy;
                     if (options.MaxNewTokens > 0)
                         agent.Generation = agent.Generation with { MaxNewTokens = options.MaxNewTokens };
                     settings.SetAgentOptions(agentType, agent);
@@ -111,11 +115,11 @@ namespace PathOfTheInfiniteSimulator
         public static void PrintSummary(SimulationReport report)
         {
             Console.WriteLine();
-            Console.WriteLine($"Mode: {report.Mode}{(report.Model is null ? string.Empty : $" ({Path.GetFileName(report.Model)})")} | seed {report.Seed} | strategy {report.Strategy}");
+            Console.WriteLine($"Mode: {report.Mode}{(report.Model is null ? string.Empty : $" ({Path.GetFileName(report.Model)})")} | seed {report.Seed} | strategy {report.Strategy}{(report.Deterministic ? " | greedy" : string.Empty)}");
             var successRate = report.Books.Count == 0 ? 0 : (double)report.Books.Count(book => book.Success) / report.Books.Count * 100;
             Console.WriteLine($"Books: {report.CompletedBooks}/{report.TargetBooks} | success {report.Books.Count(book => book.Success)} ({successRate:F0}%) | failures {report.TotalFailures} | deaths {report.TotalDeaths}");
             Console.WriteLine($"Turns avg: {report.AverageTurns:F1} | choices: {report.TotalChoices} | battles: {report.TotalBattles} ({report.TotalBattlesWon} won) | health alerts: {report.HealthAlerts}");
-            Console.WriteLine($"Agent turns: {report.AgentTurns} | tool calls: {report.AgentToolCalls} | fallback choice sets: {report.FallbackChoiceSets}");
+            Console.WriteLine($"Agent turns: {report.AgentTurns} | tool calls: {report.AgentToolCalls} | fallback choice sets: {report.FallbackChoiceSets} | recovery: {report.ToolRecovery}");
             Console.WriteLine($"Elapsed: {report.ElapsedSeconds:F1}s");
             if (!report.Completed)
                 Console.WriteLine($"Incomplete: {report.AbortReason}");

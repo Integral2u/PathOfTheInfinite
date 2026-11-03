@@ -1,4 +1,5 @@
 using PathOfTheInfiniteCore.World;
+using SharpMind.Inference.Chat;
 
 namespace PathOfTheInfiniteSimulator
 {
@@ -29,6 +30,8 @@ namespace PathOfTheInfiniteSimulator
         public bool Quiet { get; init; }
         public bool ShowHelp { get; init; }
         public bool MinimalPrompts { get; init; }
+        public bool Deterministic { get; init; }
+        public ToolCallRecoveryMode ToolRecovery { get; init; } = ToolCallRecoveryMode.Lenient;
 
         public bool IsRealModel => !string.IsNullOrWhiteSpace(ModelPath);
 
@@ -53,6 +56,8 @@ namespace PathOfTheInfiniteSimulator
               --out <path>           Write the full JSON report
               --quiet                Only print the final summary
               --minimal-prompts      Use SharpMind's default agent prompt rules
+              --deterministic        Greedy sampling for every agent (repeatable comparisons)
+              --tool-recovery <mode> strict, lenient (default), or loose tool-call recovery
               --help                 Show this help
             """;
 
@@ -110,6 +115,12 @@ namespace PathOfTheInfiniteSimulator
                     case "--minimal-prompts":
                         options = options with { MinimalPrompts = true };
                         break;
+                    case "--deterministic":
+                        options = options with { Deterministic = true };
+                        break;
+                    case "--tool-recovery":
+                        options = options with { ToolRecovery = ParseRecovery(NextValue(args, ref i, arg)) };
+                        break;
                     default:
                         throw new ArgumentException($"Unknown option: {arg}");
                 }
@@ -152,5 +163,10 @@ namespace PathOfTheInfiniteSimulator
             => Enum.TryParse<SimulationStrategy>(value, true, out var result)
                 ? result
                 : throw new ArgumentException($"Unknown strategy: {value}");
+
+        private static ToolCallRecoveryMode ParseRecovery(string value)
+            => Enum.TryParse<ToolCallRecoveryMode>(value, true, out var result)
+                ? result
+                : throw new ArgumentException($"Unknown tool recovery mode: {value}");
     }
 }

@@ -36,6 +36,8 @@ namespace PathOfTheInfiniteSimulator
         public string? Model { get; init; }
         public int Seed { get; init; }
         public string Strategy { get; init; } = string.Empty;
+        public string ToolRecovery { get; init; } = "lenient";
+        public bool Deterministic { get; init; }
         public int TargetBooks { get; init; }
         public int CompletedBooks { get; init; }
         public bool Completed { get; init; }

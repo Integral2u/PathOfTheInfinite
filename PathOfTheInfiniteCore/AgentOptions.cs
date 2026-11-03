@@ -19,8 +19,10 @@ namespace PathOfTheInfiniteCore
         public SamplingConfig Sampling { get; set; } = SamplingConfig.Llama3Chat;
         public GenerationConfig Generation { get; set; } = GenerationConfig.Default;
         /// <summary>
-        /// Structural tool-call recovery policy. Lenient by default; set Strict
-        /// per agent/session to accept only the model's native call format.
+        /// Structural tool-call recovery policy. Lenient is the default; Strict
+        /// accepts only the model's native call format, and Loose adds
+        /// unique-best fuzzy matching for tool and argument names. Not exposed
+        /// in the game UI; edit the agent entry in the settings file to opt in.
         /// </summary>
         public ToolCallRecoveryMode ToolCallRecovery { get; set; } = ToolCallRecoveryMode.Lenient;
 

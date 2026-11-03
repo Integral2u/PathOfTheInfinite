@@ -154,6 +154,44 @@ At 0.0 the model produced the same clean two-choice payload every time:
 The 3B always called the tool; its only defect was the occasional separator
 choice. It is also markedly slower than the 1.5B on this CPU.
 
+### Qwen2-0.5B-Instruct-Q8_0 (original Qwen2)
+
+Its chat template has no tool section (`format=Qwen` is resolved from the
+architecture), but the agent prompt teaches the JSON shape and the model follows
+it.
+
+Single-prompt probe, 96 tokens, temperature 0.0, 2 reps: **2/2 calls parsed**.
+It emits `present_choices` with `prompt` + array `choices`, plus an extra
+`required` argument that the binder ignores.
+
+Game runs, seed 42, 4-turn cap, 128 new tokens, minimal prompts:
+
+| Mode | Sampling | Agent turns | Tool calls | Choice sets | Fallbacks | Result |
+|---|---|---|---|---|---|---|
+| Lenient | creative story / greedy DM | 17 | 6 | 4 | **0** | completed the book in 16.3 min, 2 battles won |
+| Loose | creative story / greedy DM | 28 | 5 | 4 | 2 | hit a machine-sleep gap (8.3 h elapsed); not comparable |
+| Lenient | all greedy (`--deterministic`) | 11 | 0 | 4 | 4 | model narrated instead of calling; degenerate |
+
+The two Loose fallbacks were `tool=none` after-action turns — the model omitted
+`present_choices` entirely. Neither Lenient nor Loose can repair a missing call
+(prose is deliberately never mined), so the fallback difference is model/story
+variance, not recovery. The creative story sampler made the two runs follow
+different prologues before the DM ever produced a call. Forcing every agent
+greedy removed the calls altogether, so it is not a useful A/B for recovery.
+
+**Conclusion:** Qwen2-0.5B is playable with Lenient and does not need the Loose
+tier: it either calls correctly or omits the call. Keep Lenient as the game
+default. Loose's near-miss rescue is covered deterministically by
+`ToolCallRecoveryTests` and `ToolIdentifierTests`, and remains opt-in for models
+or hosts that actually misspell names or arguments.
+
+Simulator options used for these comparisons:
+
+```
+--tool-recovery strict|lenient|loose
+--deterministic            (greedy all agents; see the caveat above)
+```
+
 ## Changes made from these results
 
 - `SamplingConfig.ToolCalling` is now greedy (temperature 0.0). A tool call has
@@ -169,7 +207,13 @@ choice. It is also markedly slower than the 1.5B on this CPU.
   preserved. This recovers the 0.2–0.4 failure mode where two choices collapsed
   into one.
 - `GgufSmokeProbe toolprobe` gained `temp=`/`temps=`/`reps=` so pass rates can be
-  measured without reloading the model.
+  measured without reloading the model, and `mode=lenient|loose|strict` to
+  compare recovery policies on the same prompt.
+- Tool-call recovery now has `Strict`, `Lenient` (default) and `Loose` tiers.
+  Argument names match across case and separators in every mode; `Loose` adds
+  unique-best fuzzy name/argument repair and refuses to guess at filesystem
+  paths. The game stays on `Lenient`; the simulator exposes `--tool-recovery`
+  and `--deterministic` for A/B runs.
 
 ## Conclusions
 
@@ -181,6 +225,10 @@ choice. It is also markedly slower than the 1.5B on this CPU.
   not parse prose, so the player gets `Continue`.
 - Qwen3-0.6B-Q4_K_M remains the viable ultra-low-end model, but it needs the
   concrete example in the schema and still loses choices to fallbacks.
+- Qwen2-0.5B-Instruct Q8_0 is playable with Lenient — a full book in 16 minutes
+  with 0 fallbacks — even though its template has no native tool section. Its
+  failures are omitted calls (`tool=none`), not misspelled names, so Loose does
+  not improve it.
 - **Qwen2.5-1.5B-Instruct Q8_0 is the best small DM tested**: every probe call
   parsed, and at greedy temperature it emits clean choices. In a 90-minute game
   it produced 5 parsed choice sets, 0 fallbacks, and ran two full combats. It is
