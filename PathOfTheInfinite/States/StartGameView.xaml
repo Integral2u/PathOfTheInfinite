@@ -55,6 +55,7 @@
                       HorizontalAlignment="Stretch"
                       VerticalAlignment="Stretch"
                       Background="Transparent"
+                      IsHitTestVisible="False"
                       Visibility="Collapsed"
                       Panel.ZIndex="20">
                     <controls:InkLoadingIndicator Width="120"

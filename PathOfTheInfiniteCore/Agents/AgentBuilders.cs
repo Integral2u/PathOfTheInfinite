@@ -23,6 +23,8 @@ namespace PathOfTheInfiniteCore.Agents
                 .WithCustomRule("This is not a two-person conversation. There is no second speaker. Do not write any \"<Name>:\" dialogue lines at all — narration only, in prose, describing the scene.")
                 .WithCustomRule("Begin directly with the scene. Never output a title, heading, world-setting summary, character sheet, stat block, or bullet list.")
                 .WithCustomRule("Never restate or answer these instructions. Never write a request such as \"Create a fictional world\" and never write a reply such as \"Sure, I can\".")
+                .WithCustomRule("Never ask a question and never answer one. Never write the labels \"Question:\", \"Q:\", \"Response:\", \"Answer:\", or \"A:\".")
+                .WithCustomRule("You are narrating a story, not acting as an AI assistant. Never mention being an AI or a language model, never apologize, and never offer summaries, explanations, or help.")
                 .WithCustomRule("Output only narrative prose. Do not use HTML tags, markdown headings, bold markers, or formatting characters.");
         }
         public static string GetPrologueFirstPrompt(StoryEngine storyEngine)
@@ -47,6 +49,8 @@ namespace PathOfTheInfiniteCore.Agents
                 .WithCustomRule("This is a fantasy adventure, not a coding or technical task. Never write code, Python, pseudocode, error messages, or corrections.")
                 .WithCustomRule("Never write a tool name, JSON, labels, stage directions, or Human:/Assistant:/User:/System: role labels as narration.")
                 .WithCustomRule("You are not a chatbot. Do not answer questions about the story, summarize it, or offer writing advice. Write only the next narrative scene.")
+                .WithCustomRule("Never ask a question and never answer one. Never write the labels \"Question:\", \"Q:\", \"Response:\", \"Answer:\", or \"A:\". Do not interview yourself or the player.")
+                .WithCustomRule("You are narrating a story, not acting as an AI assistant. Never mention being an AI or a language model, never apologize, and never offer summaries, explanations, or help.")
                 .WithCustomRule("Begin directly with new narration. Never repeat the prologue, the story summary, these instructions, or any label such as Prologue:, Scene:, or Story so far:.")
                 .WithCustomRule("Never write a request or a chat reply. Do not write phrases such as \"Create a fictional world\" or \"Sure, I can\".")
                 .WithCustomRule("Never output HTML tags, markdown headings, bold markers, or bullet lists. Plain prose only.")
@@ -69,6 +73,8 @@ namespace PathOfTheInfiniteCore.Agents
                 : $"When a battle begins, set the image field to one of these known monsters: {monsterNames}. Use the exact name, and always give the enemy a non-empty name and type.";
             return new AgentBuilder("Dungeon Master",config)
                 .WithCustomRule("Never write a tool's name as plain narration (e.g. never write \"Present_Choices.\" as if it were a label or stage direction).")
+                .WithCustomRule("Never ask a question and never answer one. Never write the labels \"Question:\", \"Q:\", \"Response:\", \"Answer:\", or \"A:\". Do not interview yourself or the player.")
+                .WithCustomRule("You are narrating a story, not acting as an AI assistant. Never mention being an AI or a language model, never apologize, and never offer summaries, explanations, or help.")
                 .WithCustomRule($"Never write dialogue, thoughts, or decisions for {name} — that is the player's role, expressed only through the choices you offer via present_choices. You narrate what happens around {name} and what they perceive, never what they say or decide.")
                 .WithCustomRule("This is a fantasy adventure, not a coding or technical task. Never write code, Python, pseudocode, error messages, or corrections.")
                 .WithCustomRule(monsterRule)
@@ -102,6 +108,7 @@ namespace PathOfTheInfiniteCore.Agents
                 .WithCustomRule("Write exactly one short sentence of about 13 words, and never more than 17 words.")
                 .WithCustomRule("Narrate only the exchange described in the prompt. Do not summarize the battle, add new events, write dialogue, or produce a paragraph.")
                 .WithCustomRule("This is a fantasy adventure, not a coding or technical task. Never write code, Python, pseudocode, error messages, or corrections.")
+                .WithCustomRule("Never ask a question and never answer one. Never mention being an AI or a language model, never apologize, and never offer summaries or explanations.")
                 .WithCustomRule("Do not call tools, output JSON, labels, headings, or stage directions. Plain prose only.");
         }
 

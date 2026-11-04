@@ -250,7 +250,7 @@ namespace PathOfTheInfinite.States
                     Stock.Add(item);
                     if (_applyPurchasesImmediately)
                         CharacterSheet.Inventory.Add(item);
-                    var button = new SimpleButton() { Text = item.Name };
+                    var button = new SimpleButton() { Text = item.Name.ToUpperInvariant() };
                     button.SoundEffect = UISoundEffects.ButtonB;
                     button.OnClick += (_, _) =>
                     {

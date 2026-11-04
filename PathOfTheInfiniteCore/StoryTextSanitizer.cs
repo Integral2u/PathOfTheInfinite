@@ -7,9 +7,11 @@ namespace PathOfTheInfiniteCore
     /// Cleans model output before it reaches the book page. Small models often
     /// wrap prose in chat-template HTML (<c>&lt;div dir="auto"&gt;</c>,
     /// <c>&lt;p&gt;</c>), emit markdown headings/bold markers, echo prompt
-    /// labels ("Prologue:", "Story so far:"), or open with a chat preamble
-    /// ("Create a fictional world…", "Sure, I can…"). This removes those while
-    /// keeping ordinary narrative prose untouched.
+    /// labels ("Prologue:", "Story so far:"), open with a chat preamble
+    /// ("Create a fictional world…", "Sure, I can…"), or slip into a
+    /// self-questioning chat exchange ("Question: … Response: While I am an AI
+    /// Assistant…"). This removes those while keeping ordinary narrative prose
+    /// untouched.
     ///
     /// The filter is incremental so it can be fed one model token at a time;
     /// it holds back only enough text to avoid emitting a partial tag, entity,
@@ -82,21 +84,49 @@ namespace PathOfTheInfiniteCore
             "assistant",
             "user",
             "system",
+            "question",
+            "response",
+            "answer",
+        ];
+
+        // Labels a model emits when it slips into a question/answer exchange
+        // with itself or the player. Once one appears mid-response, the rest of
+        // the reply is meta chatter rather than story, so it is dropped.
+        private static readonly string[] QuestionAnswerMarkers =
+        [
+            "question:",
+            "response:",
+            "answer:",
+        ];
+
+        // Assistant-style disclaimers ("While I am an AI Assistant…"). These are
+        // never part of the story, so everything from here on is suppressed.
+        private static readonly string[] AssistantMetaMarkers =
+        [
+            "while i am an ai",
+            "while i'm an ai",
+            "as an ai",
+            "as a language model",
+            "i am an ai",
+            "i'm an ai",
+            "i am a language model",
+            "i'm a language model",
         ];
 
         private readonly StringBuilder _pending = new();
         private bool _atStart = true;
+        private bool _suppressed;
 
         /// <summary>Feeds a streamed fragment and returns the clean text ready to display.</summary>
         public string Append(string? fragment)
         {
-            if (string.IsNullOrEmpty(fragment)) return string.Empty;
+            if (_suppressed || string.IsNullOrEmpty(fragment)) return string.Empty;
             _pending.Append(fragment);
             return Process(flush: false);
         }
 
         /// <summary>Emits any held-back tail. Call once when the response ends.</summary>
-        public string Flush() => Process(flush: true);
+        public string Flush() => _suppressed ? string.Empty : Process(flush: true);
 
         /// <summary>One-shot cleanup for non-streamed text (prologues, saved segments).</summary>
         public static string Clean(string? text)
@@ -108,6 +138,28 @@ namespace PathOfTheInfiniteCore
 
         private string Process(bool flush)
         {
+            if (_suppressed) return string.Empty;
+
+            // If the model starts interviewing itself or apologising as an AI,
+            // keep the story prose that came before the marker and drop the
+            // rest of the reply. Checking before emission keeps the marker
+            // from ever reaching the page, even mid-stream.
+            var suppressAt = FindSuppressionStart(flush);
+            if (suppressAt >= 0)
+            {
+                var before = suppressAt > 0 ? _pending.ToString(0, suppressAt) : string.Empty;
+                _pending.Clear();
+                _suppressed = true;
+
+                if (before.Length == 0) return string.Empty;
+
+                // Run the prefix through a fresh sanitizer so leading prompt
+                // echoes before the marker are still stripped while the real
+                // prose ahead of it is preserved.
+                var prefix = new StoryTextSanitizer();
+                return prefix.Append(before) + prefix.Flush();
+            }
+
             if (_atStart && !TryConsumeLeading(flush))
                 return string.Empty;
 
@@ -215,7 +267,7 @@ namespace PathOfTheInfiniteCore
                 var tagStart = FindTagStart(flush);
                 if (tagStart < 0)
                 {
-                    var keep = flush ? 0 : HeldBackTailLength();
+                    var keep = flush ? 0 : Math.Max(HeldBackTailLength(), MarkerHoldBackLength());
                     var emit = _pending.Length - keep;
                     if (emit <= 0) break;
 
@@ -266,6 +318,128 @@ namespace PathOfTheInfiniteCore
             var newline = IndexOf(_pending, '\n');
             if (newline < 0) _pending.Clear();
             else _pending.Remove(0, newline + 1);
+        }
+
+        /// <summary>
+        /// Returns the index of the first self-Q&amp;A or assistant disclaimer
+        /// marker in the pending text, or -1 when none is present.
+        /// </summary>
+        private int FindSuppressionStart(bool flush)
+        {
+            if (_pending.Length == 0) return -1;
+
+            var text = _pending.ToString();
+            var best = -1;
+
+            foreach (var marker in QuestionAnswerMarkers)
+            {
+                var index = FindQaMarker(text, marker);
+                if (index >= 0 && (best < 0 || index < best)) best = index;
+            }
+
+            foreach (var marker in AssistantMetaMarkers)
+            {
+                var index = FindMetaMarker(text, marker, flush);
+                if (index >= 0 && (best < 0 || index < best)) best = index;
+            }
+
+            return best;
+        }
+
+        private static int FindQaMarker(string text, string marker)
+        {
+            var search = 0;
+            while (search < text.Length)
+            {
+                var index = text.IndexOf(marker, search, StringComparison.OrdinalIgnoreCase);
+                if (index < 0) return -1;
+                if (IsSentenceBoundary(text, index)) return index;
+                search = index + marker.Length;
+            }
+
+            return -1;
+        }
+
+        private static int FindMetaMarker(string text, string marker, bool flush)
+        {
+            var search = 0;
+            while (search < text.Length)
+            {
+                var index = text.IndexOf(marker, search, StringComparison.OrdinalIgnoreCase);
+                if (index < 0) return -1;
+
+                var end = index + marker.Length;
+                var startsCleanly = IsTokenBoundary(text, index);
+                // A trailing letter means the phrase is really part of a word
+                // ("as an aid"), and an unfinished tail may still become one,
+                // so wait for the next fragment unless this is the final flush.
+                var endsCleanly = end >= text.Length ? flush : !char.IsLetterOrDigit(text[end]);
+                if (startsCleanly && endsCleanly) return index;
+
+                search = index + marker.Length;
+            }
+
+            return -1;
+        }
+
+        /// <summary>
+        /// True when the marker starts a new sentence: at the beginning of the
+        /// text or after whitespace that follows sentence punctuation. This
+        /// keeps ordinary prose such as "the response was swift" intact.
+        /// </summary>
+        private static bool IsSentenceBoundary(string text, int index)
+        {
+            var i = index - 1;
+            while (i >= 0 && char.IsWhiteSpace(text[i])) i--;
+            if (i < 0) return true;
+
+            return text[i] is '.' or '!' or '?' or '"' or '\'' or ')' or ']'
+                or '}' or ':' or ';' or '-' or '—' or '*' or '#' or '>';
+        }
+
+        /// <summary>
+        /// True when the marker is not embedded inside a word, which is enough
+        /// for unmistakable assistant phrases such as "as an AI".
+        /// </summary>
+        private static bool IsTokenBoundary(string text, int index) =>
+            index == 0 || !char.IsLetterOrDigit(text[index - 1]);
+
+        /// <summary>
+        /// Holds back a trailing fragment that could be the start of a
+        /// suppression marker ("Ques", "Response", "I am an A") so a split
+        /// marker cannot leak onto the page.
+        /// </summary>
+        private int MarkerHoldBackLength()
+        {
+            if (_pending.Length == 0) return 0;
+
+            var text = _pending.ToString();
+            var keep = 0;
+
+            foreach (var marker in QuestionAnswerMarkers)
+                keep = Math.Max(keep, MarkerPrefixLength(text, marker, IsSentenceBoundary, allowFull: false));
+
+            // A full assistant phrase at the very end may still grow into an
+            // ordinary word ("as an aid"), so keep it until the next fragment.
+            foreach (var marker in AssistantMetaMarkers)
+                keep = Math.Max(keep, MarkerPrefixLength(text, marker, IsTokenBoundary, allowFull: true));
+
+            return keep;
+        }
+
+        private static int MarkerPrefixLength(string text, string marker, Func<string, int, bool> boundary, bool allowFull)
+        {
+            var max = Math.Min(allowFull ? marker.Length : marker.Length - 1, text.Length);
+            for (var length = max; length >= 1; length--)
+            {
+                if (!text.EndsWith(marker.AsSpan(0, length), StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                var start = text.Length - length;
+                if (boundary(text, start)) return length;
+            }
+
+            return 0;
         }
 
         private int HeldBackTailLength()

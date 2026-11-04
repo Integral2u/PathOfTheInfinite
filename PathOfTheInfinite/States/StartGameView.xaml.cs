@@ -51,6 +51,7 @@ namespace PathOfTheInfinite.States
         private UserControl? CurrentStoryControl = null;
         private object? CurrentInteractionControl = null;
         private bool ShowingInteraction = true;
+        private bool _busy;
         public StartGameView()
         {
             CurrentGame = new SaveGame
@@ -452,7 +453,7 @@ namespace PathOfTheInfinite.States
 
             await Application.Current.Dispatcher.InvokeAsync(() =>
             {
-                BusyOverlay.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+                SetBusy(visible ? Visibility.Visible : Visibility.Collapsed);
             });
         }
 
@@ -465,7 +466,7 @@ namespace PathOfTheInfinite.States
 
             await Application.Current.Dispatcher.InvokeAsync(() =>
             {
-                BusyOverlay.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+                SetBusy(visible ? Visibility.Visible : Visibility.Collapsed);
             });
         }
 
@@ -548,14 +549,24 @@ namespace PathOfTheInfinite.States
             // battle page completes), so marshal the overlay update.
             if (!Dispatcher.CheckAccess())
             {
-                Dispatcher.BeginInvoke(new Action(() => BusyOverlay.Visibility = visibility));
+                Dispatcher.BeginInvoke(new Action(() => SetBusy(visibility)));
                 return;
             }
 
+            _busy = visibility == Visibility.Visible;
             BusyOverlay.Visibility = visibility;
+
+            // The overlay ignores hit-testing so the exit button stays usable,
+            // but the other navigation buttons should wait until loading ends.
+            CharacterButton.IsEnabled = !_busy;
+            InventoryButton.IsEnabled = !_busy;
+            LoreButton.IsEnabled = !_busy;
+            SettingButton.IsEnabled = !_busy;
+            SetStoryOptionsIsEnabled();
         }
 
-        private void SetStoryOptionsIsEnabled() => StoryButton.IsEnabled = CurrentInteractionControl != null && !ShowingInteraction;
+        private void SetStoryOptionsIsEnabled() =>
+            StoryButton.IsEnabled = !_busy && CurrentInteractionControl != null && !ShowingInteraction;
 
         private async void ExitButton_Click(object sender, EventArgs e)
         {

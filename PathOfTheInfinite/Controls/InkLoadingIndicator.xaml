@@ -6,29 +6,55 @@
              mc:Ignorable="d"
              d:DesignHeight="32" d:DesignWidth="96"
              IsHitTestVisible="False">
+    <UserControl.Resources>
+        <!-- Burn cycle: transparent -> yellow -> red -> yellow -> transparent. -->
+        <Storyboard x:Key="BurnCycle" RepeatBehavior="Forever">
+            <ColorAnimationUsingKeyFrames Storyboard.TargetName="Dot1"
+                                          Storyboard.TargetProperty="(Ellipse.Fill).(SolidColorBrush.Color)">
+                <LinearColorKeyFrame KeyTime="0:0:0.00" Value="#00F2C14E"/>
+                <LinearColorKeyFrame KeyTime="0:0:0.35" Value="#FFF2C14E"/>
+                <LinearColorKeyFrame KeyTime="0:0:0.70" Value="#FFC0392B"/>
+                <LinearColorKeyFrame KeyTime="0:0:1.05" Value="#FFF2C14E"/>
+                <LinearColorKeyFrame KeyTime="0:0:1.40" Value="#00F2C14E"/>
+            </ColorAnimationUsingKeyFrames>
+            <ColorAnimationUsingKeyFrames Storyboard.TargetName="Dot2"
+                                          Storyboard.TargetProperty="(Ellipse.Fill).(SolidColorBrush.Color)">
+                <LinearColorKeyFrame KeyTime="0:0:0.18" Value="#00F2C14E"/>
+                <LinearColorKeyFrame KeyTime="0:0:0.53" Value="#FFF2C14E"/>
+                <LinearColorKeyFrame KeyTime="0:0:0.88" Value="#FFC0392B"/>
+                <LinearColorKeyFrame KeyTime="0:0:1.23" Value="#FFF2C14E"/>
+                <LinearColorKeyFrame KeyTime="0:0:1.58" Value="#00F2C14E"/>
+            </ColorAnimationUsingKeyFrames>
+            <ColorAnimationUsingKeyFrames Storyboard.TargetName="Dot3"
+                                          Storyboard.TargetProperty="(Ellipse.Fill).(SolidColorBrush.Color)">
+                <LinearColorKeyFrame KeyTime="0:0:0.36" Value="#00F2C14E"/>
+                <LinearColorKeyFrame KeyTime="0:0:0.71" Value="#FFF2C14E"/>
+                <LinearColorKeyFrame KeyTime="0:0:1.06" Value="#FFC0392B"/>
+                <LinearColorKeyFrame KeyTime="0:0:1.41" Value="#FFF2C14E"/>
+                <LinearColorKeyFrame KeyTime="0:0:1.76" Value="#00F2C14E"/>
+            </ColorAnimationUsingKeyFrames>
+        </Storyboard>
+    </UserControl.Resources>
     <UserControl.Triggers>
         <EventTrigger RoutedEvent="Loaded">
-            <BeginStoryboard>
-                <Storyboard RepeatBehavior="Forever">
-                    <DoubleAnimation Storyboard.TargetName="Dot1"
-                                     Storyboard.TargetProperty="Opacity"
-                                     From="0.15" To="1" Duration="0:0:0.55"
-                                     AutoReverse="True" BeginTime="0:0:0"/>
-                    <DoubleAnimation Storyboard.TargetName="Dot2"
-                                     Storyboard.TargetProperty="Opacity"
-                                     From="0.15" To="1" Duration="0:0:0.55"
-                                     AutoReverse="True" BeginTime="0:0:0.18"/>
-                    <DoubleAnimation Storyboard.TargetName="Dot3"
-                                     Storyboard.TargetProperty="Opacity"
-                                     From="0.15" To="1" Duration="0:0:0.55"
-                                     AutoReverse="True" BeginTime="0:0:0.36"/>
-                </Storyboard>
-            </BeginStoryboard>
+            <BeginStoryboard Storyboard="{StaticResource BurnCycle}"/>
         </EventTrigger>
     </UserControl.Triggers>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-        <Ellipse x:Name="Dot1" Width="10" Height="10" Fill="#28211A" Margin="5,0"/>
-        <Ellipse x:Name="Dot2" Width="10" Height="10" Fill="#28211A" Margin="5,0"/>
-        <Ellipse x:Name="Dot3" Width="10" Height="10" Fill="#28211A" Margin="5,0"/>
+        <Ellipse x:Name="Dot1" Width="10" Height="10" Margin="5,0">
+            <Ellipse.Fill>
+                <SolidColorBrush Color="#00F2C14E"/>
+            </Ellipse.Fill>
+        </Ellipse>
+        <Ellipse x:Name="Dot2" Width="10" Height="10" Margin="5,0">
+            <Ellipse.Fill>
+                <SolidColorBrush Color="#00F2C14E"/>
+            </Ellipse.Fill>
+        </Ellipse>
+        <Ellipse x:Name="Dot3" Width="10" Height="10" Margin="5,0">
+            <Ellipse.Fill>
+                <SolidColorBrush Color="#00F2C14E"/>
+            </Ellipse.Fill>
+        </Ellipse>
     </StackPanel>
 </UserControl>

@@ -162,5 +162,45 @@ namespace PathOfTheInfiniteCore.Tests
 
             Assert.Equal("The road bends north.", result);
         }
+
+        [Fact]
+        public void DropsSelfQuestionAndAnswerTail()
+        {
+            var result = StoryTextSanitizer.Clean(
+                "The road bends north. Question: can you provide a summary of Moby Dick? Response: While I am an AI Assistant and can generate summaries.");
+
+            Assert.Equal("The road bends north.", result);
+        }
+
+        [Fact]
+        public void DropsSelfQuestionSplitAcrossFragments()
+        {
+            var sanitizer = new StoryTextSanitizer();
+            var output = string.Empty;
+
+            output += sanitizer.Append("The road bends north. Ques");
+            output += sanitizer.Append("tion: can you summarize? Resp");
+            output += sanitizer.Append("onse: While I am an AI Assistant");
+            output += sanitizer.Flush();
+
+            Assert.Equal("The road bends north.", output.Trim());
+        }
+
+        [Fact]
+        public void DropsAssistantDisclaimerTail()
+        {
+            Assert.Equal(
+                "The gate opens.",
+                StoryTextSanitizer.Clean(
+                    "The gate opens. As an AI language model I cannot continue the story."));
+        }
+
+        [Fact]
+        public void KeepsOrdinaryProseThatResemblesMarkers()
+        {
+            Assert.Equal(
+                "The response was swift. He served as an aid.",
+                StoryTextSanitizer.Clean("The response was swift. He served as an aid."));
+        }
     }
 }
