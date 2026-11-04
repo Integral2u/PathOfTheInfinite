@@ -269,16 +269,16 @@
     <Resource Update="Assets\Monsters\Monster, Multi Headed Monster,4.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Resource>
-    <Resource Update="Assets\Monsters\Monster,1.png">
+    <Resource Update="Assets\Monsters\Monster,Eye Monster,Random,1.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Resource>
-    <Resource Update="Assets\Monsters\Monster,2.png">
+    <Resource Update="Assets\Monsters\Monster,Sea,Sea Moster,2.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Resource>
-    <Resource Update="Assets\Monsters\Monster,3.png">
+    <Resource Update="Assets\Monsters\Monster,Random,3.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Resource>
-    <Resource Update="Assets\Monsters\Monster,5.png">
+    <Resource Update="Assets\Monsters\Insect,Monster,Random,5.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Resource>
     <Resource Update="Assets\Monsters\Monster,Swamp Monster,Sea Monster, 5.png">
