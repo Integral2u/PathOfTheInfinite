@@ -1,8 +1,14 @@
 <Solution>
+  <!--
+    Local SharpMind source projects. Uncomment these and swap the
+    PackageReferences in PathOfTheInfiniteCore.csproj back to
+    ProjectReferences when debugging SharpMind changes locally;
+    otherwise the published NuGet packages are used.
   <Project Path="../SharpMind/SharpMind.Core/SharpMind.Core.csproj" />
   <Project Path="../SharpMind/SharpMind.Inference/SharpMind.Inference.csproj" />
   <Project Path="../SharpMind/SharpMind.Model/SharpMind.Model.csproj" />
   <Project Path="../SharpMind/SharpMind.Tokenization/SharpMind.Tokenization.csproj" />
+  -->
   <Project Path="PathOfTheInfinite/PathOfTheInfinite.csproj" Id="7d8bcc70-d363-45c3-9027-00a2dc0d799b" />
   <Project Path="PathOfTheInfiniteCore/PathOfTheInfiniteCore.csproj" Id="dafb0f5a-7bb7-4a7d-bfa6-7ccbfbc2e8a9" />
   <Project Path="PathOfTheInfiniteCore.Tests/PathOfTheInfiniteCore.Tests.csproj" />

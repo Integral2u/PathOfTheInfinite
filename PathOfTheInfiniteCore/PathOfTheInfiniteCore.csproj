@@ -7,10 +7,18 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!--
+      Local SharpMind source references. Uncomment these (and remove the
+      PackageReference entries below) when debugging SharpMind changes locally.
     <ProjectReference Include="..\..\SharpMind\SharpMind.Core\SharpMind.Core.csproj" />
     <ProjectReference Include="..\..\SharpMind\SharpMind.Inference\SharpMind.Inference.csproj" />
     <ProjectReference Include="..\..\SharpMind\SharpMind.Model\SharpMind.Model.csproj" />
     <ProjectReference Include="..\..\SharpMind\SharpMind.Tokenization\SharpMind.Tokenization.csproj" />
+    -->
+    <PackageReference Include="SharpMind.Core" Version="1.0.9" />
+    <PackageReference Include="SharpMind.Inference" Version="1.0.9" />
+    <PackageReference Include="SharpMind.Model" Version="1.0.9" />
+    <PackageReference Include="SharpMind.Tokenization" Version="1.0.9" />
   </ItemGroup>
 
 </Project>
