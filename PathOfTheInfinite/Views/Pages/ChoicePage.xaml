@@ -25,8 +25,8 @@
                    TextAlignment="Center"/>
 
         <Border Grid.Row="1" BorderBrush="#28211A" BorderThickness="1,0,1,0" Margin="10,0,10,10">
-            <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Auto">
-                <StackPanel x:Name="Choices" HorizontalAlignment="Stretch" Orientation="Vertical">
+            <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Center">
+                <StackPanel x:Name="Choices" HorizontalAlignment="Stretch" VerticalAlignment="Center" Orientation="Vertical">
                     <d:StackPanel HorizontalAlignment="Stretch" Orientation="Vertical">
                         <controls:TextImageButton Text="Go Left" Source="/Assets/Icons/BlankPage.png" />
                         <controls:TextImageButton Text="Go Right" Source="/Assets/Icons/BlankPage.png" />

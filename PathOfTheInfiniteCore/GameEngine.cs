@@ -437,6 +437,20 @@ namespace PathOfTheInfiniteCore
         {
             var cancel = new CancellationTokenSource();
             var state = await Interface.SetStartGame(CurrentGame);
+            // Keep the in-game sliders wired to the same live players and
+            // persisted settings as the main menu.
+            state.OnMusicVolumeChanged = v =>
+            {
+                AppSettings.MusicVolume = v;
+                Interface.SetMusicVolume(v);
+                AppSettings.Save(out _);
+            };
+            state.OnEffectVolumeChanged = v =>
+            {
+                AppSettings.EffectsVolume = v;
+                Interface.SetEffectsVolume(v);
+                AppSettings.Save(out _);
+            };
             state.OnExit = () =>
             {
                 CurrentGame.Save(SaveGame.AutoSaveFile, out _);

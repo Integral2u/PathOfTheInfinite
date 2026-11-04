@@ -17,6 +17,7 @@ namespace PathOfTheInfinite.Controls
     /// </summary>
     public sealed class ReadingPager
     {
+        private readonly FrameworkElement _viewportHost;
         private readonly ScrollViewer _scroller;
         private readonly TextBlock _text;
         private readonly Button _previousButton;
@@ -26,12 +27,14 @@ namespace PathOfTheInfinite.Controls
         private bool _updateQueued;
 
         public ReadingPager(
+            FrameworkElement viewportHost,
             ScrollViewer scroller,
             TextBlock text,
             Button previousButton,
             Button nextButton,
             TextBlock pageIndicator)
         {
+            _viewportHost = viewportHost;
             _scroller = scroller;
             _text = text;
             _previousButton = previousButton;
@@ -41,9 +44,18 @@ namespace PathOfTheInfinite.Controls
             _scroller.ScrollChanged += OnScrollChanged;
             _scroller.SizeChanged += (_, _) => QueueUpdate();
             _scroller.Loaded += (_, _) => QueueUpdate();
+            _viewportHost.SizeChanged += (_, _) => QueueUpdate();
+            _viewportHost.Loaded += (_, _) => QueueUpdate();
             _previousButton.Click += (_, _) => PreviousPage();
             _nextButton.Click += (_, _) => NextPage();
         }
+
+        /// <summary>
+        /// The height the scroller may occupy. This comes from the surrounding
+        /// stretched grid, not from the scroller itself: sizing to the current
+        /// viewport would lock a freshly streamed page at a single line.
+        /// </summary>
+        private double AvailableHeight => _viewportHost.ActualHeight;
 
         /// <summary>True while new text should keep the live page pinned to the end.</summary>
         public bool AutoFollow => _autoFollow;
@@ -133,7 +145,12 @@ namespace PathOfTheInfinite.Controls
             var height = lastLine.Bottom;
             if (_text.Text.EndsWith('\n'))
                 height += LineHeight;
-            return height;
+
+            // A glyph's rect ends above its line box (there is leading below the
+            // baseline). Snap up to the line boundary so the final page starts on
+            // a whole line instead of overlapping the page before it.
+            var lineHeight = LineHeight;
+            return Math.Ceiling(height / lineHeight) * lineHeight;
         }
 
         /// <summary>
@@ -143,11 +160,12 @@ namespace PathOfTheInfinite.Controls
         /// </summary>
         private void SnapViewportToLines()
         {
-            if (_scroller.ActualHeight <= 0 || _scroller.ViewportHeight <= 0) return;
+            var available = AvailableHeight;
+            if (available <= 0) return;
 
             var lineHeight = LineHeight;
             var chrome = Math.Max(0, _scroller.ActualHeight - _scroller.ViewportHeight);
-            var lines = Math.Max(1, (int)Math.Floor((_scroller.ViewportHeight + 0.5) / lineHeight));
+            var lines = Math.Max(1, (int)Math.Floor((available - chrome + 0.5) / lineHeight));
             var desired = lines * lineHeight + chrome;
 
             if (double.IsNaN(_scroller.Height) || Math.Abs(_scroller.Height - desired) > 0.5)

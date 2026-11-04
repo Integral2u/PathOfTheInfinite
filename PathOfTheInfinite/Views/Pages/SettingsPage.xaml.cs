@@ -27,8 +27,16 @@ namespace PathOfTheInfinite.Views.Pages
         public SettingsPage(IStartGame startGame)
         {
             InitializeComponent();
+            StartGame = startGame;
             MusicSlider.OnSliderChanged += (_, _) => StartGame?.OnMusicVolumeChanged?.Invoke(MusicSlider.GetPercentage());
             EffectSlider.OnSliderChanged += (_, _) => StartGame?.OnEffectVolumeChanged?.Invoke(EffectSlider.GetPercentage());
+        }
+
+        /// <summary>Shows the volumes currently in use when the page opens.</summary>
+        public void SetVolumes(float music, float effects)
+        {
+            MusicSlider.SetPercentage(music);
+            EffectSlider.SetPercentage(effects);
         }
 
         private void SaveButton_OnClick(object sender, EventArgs e)

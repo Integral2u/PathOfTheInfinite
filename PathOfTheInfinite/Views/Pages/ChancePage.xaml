@@ -72,8 +72,8 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <controls:TextImageButton x:Name="RollButton" Text="Roll" Source="/Assets/Icons/Luck.png" Height="52" ScaleTextToFit="True" OnClick="Roll_Click"/>
-                <controls:TextImageButton x:Name="RollLuckButton" Grid.Column="1" Text="Roll with Luck" Source="/Assets/Icons/Luck.png" Height="52" ScaleTextToFit="True" OnClick="RollLuck_Click"/>
+                <controls:TextImageButton x:Name="RollButton" Text="Roll" Source="/Assets/Icons/Luck.png" Height="52" OnClick="Roll_Click"/>
+                <controls:TextImageButton x:Name="RollLuckButton" Grid.Column="1" Text="Roll with Luck" Source="/Assets/Icons/Luck.png" Height="52" OnClick="RollLuck_Click"/>
             </Grid>
             <controls:TextImageButton x:Name="FinishButton" Text="Continue" Source="/Assets/Icons/Forward.png" Height="52" Margin="0,4,0,0" Visibility="Collapsed" OnClick="Finish_Click"/>
         </StackPanel>

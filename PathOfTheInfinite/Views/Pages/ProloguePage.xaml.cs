@@ -17,7 +17,7 @@ namespace PathOfTheInfinite.Views.Pages
         public ProloguePage()
         {
             InitializeComponent();
-            _pager = new ReadingPager(StoryScroller, Story, PreviousPageButton, NextPageButton, PageIndicator);
+            _pager = new ReadingPager(StoryViewport, StoryScroller, Story, PreviousPageButton, NextPageButton, PageIndicator);
         }
 
         public ProloguePage(SaveGame currentGame) : this()

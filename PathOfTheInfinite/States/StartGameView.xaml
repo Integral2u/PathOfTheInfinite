@@ -48,14 +48,12 @@
                 <ContentControl x:Name="RightPageA" Margin="720,100,0,0" Width="500" Height="580" HorizontalAlignment="Left" VerticalAlignment="Top"/>
                 <ContentControl x:Name="RightPageB" Margin="720,100,0,0" Width="500" Height="580" HorizontalAlignment="Left" VerticalAlignment="Top"/>
 
-                <!-- Shown from the moment a choice is committed until the first
-                     story token or the next interaction page arrives. -->
+                <!-- One loader centered over both pages, shown from the moment a
+                     choice is committed until the first story token or the next
+                     interaction page arrives. -->
                 <Grid x:Name="BusyOverlay"
-                      Margin="720,100,0,0"
-                      Width="500"
-                      Height="580"
-                      HorizontalAlignment="Left"
-                      VerticalAlignment="Top"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Stretch"
                       Background="Transparent"
                       Visibility="Collapsed"
                       Panel.ZIndex="20">

@@ -87,6 +87,8 @@ namespace PathOfTheInfinite.States
                 OnCancel = () => OnCancelLoading?.Invoke()
             };
             SettingsPage = new SettingsPage(this);
+            var settings = AppSettings.Load();
+            SettingsPage.SetVolumes(settings.MusicVolume, settings.EffectsVolume);
         }
         private async Task SwapLeftContentAsync(object newContent)
         {
@@ -412,11 +414,11 @@ namespace PathOfTheInfinite.States
 
         public async Task BeginStoryPageAsync()
         {
+            ShowBusy();
             var page = await Application.Current.Dispatcher.InvokeAsync(() => new StoryPage(CurrentGame));
             CurrentStoryControl = page;
             var swap = Application.Current.Dispatcher.Invoke(() => SwapLeftContentAsync(page));
             await swap;
-            HideBusy();
             await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
         }
 
@@ -437,8 +439,8 @@ namespace PathOfTheInfinite.States
         }
 
         /// <summary>
-        /// Shows the right-page ink dots while an agent is thinking or calling a
-        /// tool, and hides the left page's dots so only one loader is visible.
+        /// Shows the single ink-dot loader centered over both pages while an
+        /// agent is thinking or calling a tool.
         /// </summary>
         public async Task SetThinkingAsync(bool visible)
         {
@@ -450,17 +452,12 @@ namespace PathOfTheInfinite.States
 
             await Application.Current.Dispatcher.InvokeAsync(() =>
             {
-                if (visible && CurrentStoryControl is StoryPage storyPage)
-                    storyPage.HideLoading();
-
                 BusyOverlay.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             });
         }
 
         /// <summary>
-        /// Shows or hides the left page's ink dots while the story writer works.
-        /// The right-page overlay is used for tool waits instead, so only one
-        /// loader is visible at a time.
+        /// Shows or hides the same centered loader while the story writer works.
         /// </summary>
         public async Task SetStoryLoadingAsync(bool visible)
         {
@@ -468,14 +465,7 @@ namespace PathOfTheInfinite.States
 
             await Application.Current.Dispatcher.InvokeAsync(() =>
             {
-                if (visible)
-                    BusyOverlay.Visibility = Visibility.Collapsed;
-
-                if (CurrentStoryControl is StoryPage storyPage)
-                {
-                    if (visible) storyPage.BeginLoading();
-                    else storyPage.HideLoading();
-                }
+                BusyOverlay.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
             });
         }
 
@@ -493,11 +483,6 @@ namespace PathOfTheInfinite.States
                 return choicePage;
             });
             HideBusy();
-
-            // The scene turn is finished once choices exist. If the model
-            // produced no prose, the page's dots would otherwise pulse forever.
-            if (CurrentStoryControl is StoryPage storyPage)
-                await Application.Current.Dispatcher.InvokeAsync(storyPage.HideLoading);
 
             CurrentInteractionControl = page;
             ShowingInteraction = true;

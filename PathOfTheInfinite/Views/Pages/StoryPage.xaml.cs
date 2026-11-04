@@ -21,9 +21,8 @@ namespace PathOfTheInfinite.Views.Pages
         {
             _game = currentGame;
             InitializeComponent();
-            _pager = new ReadingPager(StoryScroller, Story, PreviousPageButton, NextPageButton, PageIndicator);
+            _pager = new ReadingPager(StoryViewport, StoryScroller, Story, PreviousPageButton, NextPageButton, PageIndicator);
             SetTurn(currentGame.Turn);
-            BeginLoading();
             Loaded += (_, _) => _pager.ResetToStart();
         }
 
@@ -38,9 +37,6 @@ namespace PathOfTheInfinite.Views.Pages
         {
             if (string.IsNullOrEmpty(token)) return;
 
-            if (token.Any(c => !char.IsWhiteSpace(c)))
-                HideLoading();
-
             Story.AppendToken(token);
             _pager.QueueUpdate();
         }
@@ -48,18 +44,8 @@ namespace PathOfTheInfinite.Views.Pages
         public void ClearStoryPage()
         {
             Story.ClearPage();
-            BeginLoading();
             _pager.ResetToStart();
         }
-
-        /// <summary>Shows the pulsing ink dots while the turn waits for its first token.</summary>
-        public void BeginLoading()
-        {
-            TurnLoading.Visibility = Visibility.Visible;
-            _pager.FollowEnd();
-        }
-
-        public void HideLoading() => TurnLoading.Visibility = Visibility.Collapsed;
 
         public async Task StreamStoryPageAsync(string text)
         {

@@ -7,11 +7,14 @@
              mc:Ignorable="d" 
              d:DesignHeight="47" d:DesignWidth="458" Background="Transparent">
     <UserControl.Resources>
-        <Style x:Key="ButtonLabelBase" TargetType="TextBlock">
+        <Style x:Key="ButtonLabel" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Georgia"/>
             <Setter Property="FontSize" Value="20"/>
             <Setter Property="Foreground" Value="#000000"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="5,4"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="Text" Value="{Binding Text, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
             <Style.Triggers>
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions>
@@ -35,31 +38,6 @@
                         </BeginStoryboard>
                     </MultiDataTrigger.ExitActions>
                 </MultiDataTrigger>
-            </Style.Triggers>
-        </Style>
-
-        <!-- Default: wrap long choice labels so they stay readable. -->
-        <Style x:Key="WrappedButtonLabel" TargetType="TextBlock" BasedOn="{StaticResource ButtonLabelBase}">
-            <Setter Property="Margin" Value="5,8"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="Text" Value="{Binding Text, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding ScaleTextToFit, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
-                    <Setter Property="Visibility" Value="Collapsed"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
-
-        <!-- Fixed-height actions (battle rolls): shrink to fit instead of wrapping. -->
-        <Style x:Key="ScaledButtonLabel" TargetType="TextBlock" BasedOn="{StaticResource ButtonLabelBase}">
-            <Setter Property="Margin" Value="5,4"/>
-            <Setter Property="TextWrapping" Value="NoWrap"/>
-            <Setter Property="Text" Value="{Binding Text, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
-            <Setter Property="Visibility" Value="Collapsed"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding ScaleTextToFit, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
-                    <Setter Property="Visibility" Value="Visible"/>
-                </DataTrigger>
             </Style.Triggers>
         </Style>
     </UserControl.Resources>
@@ -87,22 +65,14 @@
                                 </Grid.ColumnDefinitions>
 
                                 <Grid Grid.Column="0">
-                                    <TextBlock Style="{StaticResource WrappedButtonLabel}"/>
+                                    <!-- Always shrink the label to the space the
+                                         button actually has, so long lore, choice,
+                                         and battle labels never clip. -->
                                     <Viewbox Stretch="Uniform"
                                              StretchDirection="DownOnly"
                                              HorizontalAlignment="Stretch"
                                              VerticalAlignment="Center">
-                                        <Viewbox.Style>
-                                            <Style TargetType="Viewbox">
-                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding ScaleTextToFit, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
-                                                        <Setter Property="Visibility" Value="Visible"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Viewbox.Style>
-                                        <TextBlock Style="{StaticResource ScaledButtonLabel}"/>
+                                        <TextBlock Style="{StaticResource ButtonLabel}"/>
                                     </Viewbox>
                                 </Grid>
 

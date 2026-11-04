@@ -25,7 +25,7 @@
                     BorderThickness="0"
                     Padding="8,0">
                 <Button.Content>
-                    <Image Source="/Assets/Icons/Back.png" Width="24" Height="24" Stretch="Uniform"/>
+                    <Image Source="/Assets/Icons/Back.png" Width="44" Height="44" Stretch="Uniform"/>
                 </Button.Content>
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
@@ -53,7 +53,7 @@
                     BorderThickness="0"
                     Padding="8,0">
                 <Button.Content>
-                    <Image Source="/Assets/Icons/Forward.png" Width="24" Height="24" Stretch="Uniform"/>
+                    <Image Source="/Assets/Icons/Forward.png" Width="44" Height="44" Stretch="Uniform"/>
                 </Button.Content>
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
@@ -69,13 +69,14 @@
             <TextBlock x:Name="CharacterLevel" VerticalAlignment="Center" HorizontalAlignment="Center" Text="Book I Prologue" Foreground="#28211A" FontFamily="Georgia" FontSize="34"/>
         </Border>
 
-        <ScrollViewer x:Name="StoryScroller"
-                      Grid.Row="2"
-                      VerticalAlignment="Top"
-                      VerticalScrollBarVisibility="Hidden"
-                      HorizontalScrollBarVisibility="Disabled"
-                      Padding="16,2,16,10">
-            <controls:BurningTextBlock x:Name="Story" TextWrapping="Wrap" FontFamily="Georgia" FontSize="22" LineHeight="32"/>
-        </ScrollViewer>
+        <Grid x:Name="StoryViewport" Grid.Row="2">
+            <ScrollViewer x:Name="StoryScroller"
+                          VerticalAlignment="Top"
+                          VerticalScrollBarVisibility="Hidden"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Padding="16,2,16,10">
+                <controls:BurningTextBlock x:Name="Story" TextWrapping="Wrap" FontFamily="Georgia" FontSize="22" LineHeight="32"/>
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </UserControl>
