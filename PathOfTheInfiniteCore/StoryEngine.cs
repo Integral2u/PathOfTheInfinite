@@ -173,7 +173,11 @@ namespace PathOfTheInfiniteCore
         {
             var session = GetDungeonMaster(false);
             var baseSnapshot = _dungeonMasterBase ??= CreateBase(session);
-            var turn = await InvokeAgentAsync(session, baseSnapshot, BuildChoosePrompt(scene), appendToStory: true, ct);
+            // The Dungeon Master answers with a tool call; any prose it emits is
+            // chat preamble or tool-recovery text, never story. Keep it off the
+            // book page so a failed tool call cannot leak "I couldn't complete
+            // that request" into the narration.
+            var turn = await InvokeAgentAsync(session, baseSnapshot, BuildChoosePrompt(scene), appendToStory: false, ct);
             var options = ReadChoiceOptions(turn.ToolCall, "present_choices");
             options = options
                 .Where(option => ChoiceRules.For(option.ActionType).Consume != ConsumeScope.Book
@@ -967,7 +971,9 @@ namespace PathOfTheInfiniteCore
 
             for (var i = 0; i < 4; i++)
             {
-                var turn = await InvokeAgentAsync(session, baseSnapshot, BuildConsequencePrompt(choice, result), appendToStory: true, ct);
+                // Same rule as the choice prompt: this agent returns a tool call,
+                // and its prose is recovery/chat text, not narration.
+                var turn = await InvokeAgentAsync(session, baseSnapshot, BuildConsequencePrompt(choice, result), appendToStory: false, ct);
                 var tool = turn.ToolCall?["tool"]?.GetValue<string>();
                 var args = turn.ToolCall?["arguments"] as JsonObject;
 
@@ -1087,11 +1093,19 @@ namespace PathOfTheInfiniteCore
                 ? "The adventure is about to begin."
                 : string.Join("\n", SaveGame.Story.Summary.TakeLast(12));
 
-            return Phase("SCENE", $"""
-                Prologue:
-                {SaveGame.Prologue}
+            // The prologue is only needed for the first scene. Sending it again
+            // every turn invites a small model to parrot it back onto the page.
+            var hasScene = SaveGame.StorySegments.Any(segment => segment.Kind == "scene");
+            var prologueBlock = hasScene || string.IsNullOrWhiteSpace(SaveGame.Prologue)
+                ? string.Empty
+                : $"""
+                  Opening (already shown to the player; do not repeat or summarize it):
+                  {SaveGame.Prologue}
 
-                Story so far:
+                  """;
+
+            return Phase("SCENE", $"""
+                {prologueBlock}Story so far:
                 {summary}
 
                 Last result:
@@ -1100,6 +1114,8 @@ namespace PathOfTheInfiniteCore
                 {EndingGuidance(false)}
 
                 Write the next scene in 2-4 short paragraphs and end at a decision point.
+                Start with new narration. Do not repeat the opening, the story so far,
+                these instructions, or any heading/label. Plain prose only.
                 """);
         }
 
@@ -1245,13 +1261,17 @@ namespace PathOfTheInfiniteCore
 
             var text = new StringBuilder();
             JsonObject? toolCall = null;
+            var sanitizer = new StoryTextSanitizer();
 
             await foreach (var entry in session.GetResponseStreamAsync(prompt, null, ct))
             {
                 if (entry.Status == ChatStatus.Responding && entry.Token is { Length: > 0 } token)
                 {
-                    text.Append(token);
-                    if (appendToStory) await GameStateView.AppendStoryAsync(token);
+                    var clean = sanitizer.Append(token);
+                    if (clean.Length == 0) continue;
+
+                    text.Append(clean);
+                    if (appendToStory) await GameStateView.AppendStoryAsync(clean);
                 }
                 else if (entry.Status == ChatStatus.ToolCall)
                 {
@@ -1261,6 +1281,13 @@ namespace PathOfTheInfiniteCore
                 {
                     throw new InvalidOperationException(entry.Error);
                 }
+            }
+
+            var tail = sanitizer.Flush();
+            if (tail.Length > 0)
+            {
+                text.Append(tail);
+                if (appendToStory) await GameStateView.AppendStoryAsync(tail);
             }
 
             AgentTurns++;
@@ -1525,8 +1552,20 @@ namespace PathOfTheInfiniteCore
                 {
                     var history = turn.GetAwaiter().GetResult();
                     if (history.Length > 0 && history[^1].Role == ChatRole.Agent && !string.IsNullOrWhiteSpace(history[^1].Content))
-                        SaveGame.Prologue = history[^1].Content;
-                    else
+                    {
+                        var rawPrologue = history[^1].Content;
+                        var cleanedPrologue = StoryTextSanitizer.Clean(rawPrologue);
+
+                        // A small model occasionally answers with only a chat
+                        // preamble ("Create a fictional world… Sure, I can…").
+                        // Use a safe opening rather than failing the whole book.
+                        if (string.IsNullOrWhiteSpace(cleanedPrologue))
+                            cleanedPrologue = "The road ahead is uncertain, and the adventure begins.";
+
+                        SaveGame.Prologue = cleanedPrologue;
+                    }
+
+                    if (string.IsNullOrWhiteSpace(SaveGame.Prologue))
                         errorList.Add("Prologue generation returned an empty/interrupted response.");
                 }
                 catch (Exception ex)

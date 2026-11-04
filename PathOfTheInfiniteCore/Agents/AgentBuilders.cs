@@ -19,29 +19,35 @@ namespace PathOfTheInfiniteCore.Agents
             return new AgentBuilder("Prologue  Writer",  config)
                 .WithCustomRule("Reply must be complete, you only need 1 to 3 paragraphs.")
                 .WithCustomRule("Never exceed replying with more than 80 words or 470 characters.")
-                .WithCustomRule("This is not a two-person conversation. There is no second speaker. Do not write any \"<Name>:\" dialogue lines at all — narration only, in prose, describing the scene.");
+                .WithCustomRule("This is not a two-person conversation. There is no second speaker. Do not write any \"<Name>:\" dialogue lines at all — narration only, in prose, describing the scene.")
+                .WithCustomRule("Begin directly with the scene. Never output a title, heading, world-setting summary, character sheet, stat block, or bullet list.")
+                .WithCustomRule("Never restate or answer these instructions. Never write a request such as \"Create a fictional world\" and never write a reply such as \"Sure, I can\".")
+                .WithCustomRule("Output only narrative prose. Do not use HTML tags, markdown headings, bold markers, or formatting characters.");
         }
         public static string GetPrologueFirstPrompt(StoryEngine storyEngine)
         {
             string className = CharacterHelper.ArchetypeName(storyEngine.SaveGame.CharacterSheet.Class);
             string name = storyEngine.SaveGame.CharacterSheet.Name;
             string fullName = string.IsNullOrWhiteSpace(className) ? name : $"{name} the {className}";
-            return $"Please write a prologue for our character {fullName} setting the scene for a fight and fantasy adventure in a world full of might and magic, swords and sorcery, dungeons and dragons";
+            return $"Write the opening scene of a fantasy adventure. The hero is {fullName}. Begin in the middle of a tense moment and end on a decision point. Write only the scene: do not describe the task, the world setting, or the character sheet.";
         }
 
         //**Story Arc Writer** | Scene-setting prose, pacing, establishing/advancing the situation | *none* | Lowest-difficulty generative task possible — pure prose, nothing to get syntactically wrong. Best candidate for testing whether a small model holds up once task shape matches CUI's simple case.
         public static IAgentBuilder GetStoryArcWriter(SamplingConfig config, StoryEngine storyEngine, bool debug, Action<string>? onEvent = null)
         {
             if (MinimalPrompts)
-                return new AgentBuilder("Story Arc Writer", config) { Compactor = new TruncatingCompactor() };
+                return new AgentBuilder("Story Arc Writer", config) { Compactor = new TruncatingCompactor { Threshold = 0.9f, Target = 0.6f } };
 
             string name = storyEngine.SaveGame.CharacterSheet.Name;
-            return new AgentBuilder("Story Arc Writer", config) { Compactor = new TruncatingCompactor() }
+            return new AgentBuilder("Story Arc Writer", config) { Compactor = new TruncatingCompactor { Threshold = 0.9f, Target = 0.6f } }
                 .WithCustomRule("Do not call tools. Output narrative prose only.")
                 .WithCustomRule($"Never write dialogue, thoughts, or decisions for {name} - that is the player's role. You narrate what happens around {name} and what they perceive, never what they say or decide.")
                 .WithCustomRule("This is not a two-person conversation. There is no second speaker. Do not write any \"<Name>:\" dialogue lines at all - narration only, in prose, describing the scene.")
                 .WithCustomRule("Never write a tool name, JSON, labels, stage directions, or Human:/Assistant:/User:/System: role labels as narration.")
                 .WithCustomRule("You are not a chatbot. Do not answer questions about the story, summarize it, or offer writing advice. Write only the next narrative scene.")
+                .WithCustomRule("Begin directly with new narration. Never repeat the prologue, the story summary, these instructions, or any label such as Prologue:, Scene:, or Story so far:.")
+                .WithCustomRule("Never write a request or a chat reply. Do not write phrases such as \"Create a fictional world\" or \"Sure, I can\".")
+                .WithCustomRule("Never output HTML tags, markdown headings, bold markers, or bullet lists. Plain prose only.")
                 .WithCustomBehavior("Narrate in second person, present tense, in short paragraphs.")
                 .WithCustomBehavior("Do not resolve dice, combat, stat changes, or choices. Narrate only the scene and its consequences.")
                 .WithCustomBehavior($"Your goal is to narrate {name} through their adventure by advancing the story toward a conclusion based on choices they make and outcomes.")
@@ -70,6 +76,8 @@ namespace PathOfTheInfiniteCore.Agents
                 .WithCustomRule("A sneak or avoidance attempt is one-shot: once it succeeds or fails, do not offer the same attempt again.")
                 .WithCustomRule("Every present_choices entry must have a non-empty id, a non-empty label, and a valid action type. Do not use ellipses or placeholder values.")
                 .WithCustomRule("Reply with exactly one JSON tool-call object. Never use function-call syntax such as present_choices(...), never wrap a call in prose, and never continue the story in the same reply.")
+                .WithCustomRule("Never output HTML tags, markdown headings, bold markers, or bullet lists in narration. Plain prose only.")
+                .WithCustomRule("Never repeat the scene, the story so far, these instructions, or any label such as Scene: or Result:.")
                 .WithCustomRule(ChoiceRules.PromptSummary)
                 .WithCustomRule(ChoiceScenarios.PromptGuide)
                 .WithTools(new DungeonMasterTools(storyEngine, debug, onEvent));
