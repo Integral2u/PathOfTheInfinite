@@ -5,21 +5,19 @@
       xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
       xmlns:local="clr-namespace:PathOfTheInfinite.Views.Pages" xmlns:controls="clr-namespace:PathOfTheInfinite.Controls"
       mc:Ignorable="d" 
-      Height="580" Width="500" d:Background="AntiqueWhite">
+      Height="480" Width="500" d:Background="AntiqueWhite">
 
-    <Grid>
+    <Grid Margin="0,0,0,45">
         <Grid.RowDefinitions>
             <RowDefinition Height="auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="auto"/>
         </Grid.RowDefinitions>
-        <Border Grid.Column="1" BorderBrush="#28211A" BorderThickness="0,0,0,1" Margin="10">
-            <TextBlock x:Name="CharacterLevel" VerticalAlignment="Center" HorizontalAlignment="Center" Text="Book I Prologue" Foreground="#28211A" FontFamily="Georgia" FontSize="38"/>
+        <Border Grid.Column="1" BorderBrush="#28211A" BorderThickness="0,0,0,1" Margin="10,0,10,6">
+            <TextBlock x:Name="CharacterLevel" VerticalAlignment="Center" HorizontalAlignment="Center" Text="Book I Prologue" Foreground="#28211A" FontFamily="Georgia" FontSize="34"/>
         </Border>
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <controls:BurningTextBlock x:Name="Story" TextWrapping="Wrap" FontFamily="Georgia" FontSize="24" LineHeight="34"/>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="16,2,16,10">
+            <controls:BurningTextBlock x:Name="Story" TextWrapping="Wrap" FontFamily="Georgia" FontSize="22" LineHeight="32"/>
         </ScrollViewer>
-
-
     </Grid>
 </UserControl>

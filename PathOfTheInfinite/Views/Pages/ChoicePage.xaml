@@ -7,22 +7,36 @@
              mc:Ignorable="d" 
              Height="580" Width="500" d:Background="AntiqueWhite">
     <Grid>
-        <StackPanel VerticalAlignment="Center">
-            <TextBlock x:Name="PromptText" VerticalAlignment="Center" HorizontalAlignment="Center" Text="Choose your Path" Foreground="#28211A" FontFamily="Georgia" FontSize="38" TextWrapping="Wrap" TextAlignment="Center"/>
-            <Border Grid.Row="1" BorderBrush="#28211A" BorderThickness="1,0,1,0" Margin="10">
-                <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Auto">
-                    <StackPanel x:Name="Choices" HorizontalAlignment="Stretch" Orientation="Vertical">
-                        <d:StackPanel HorizontalAlignment="Stretch" Orientation="Vertical">
-                            <controls:TextImageButton Text="Go Left" Source="/Assets/Icons/BlankPage.png" />
-                            <controls:TextImageButton Text="Go Right" Source="/Assets/Icons/BlankPage.png" />
-                            <controls:TextImageButton Text="Battle" Source="/Assets/Icons/Monsters.png" />
-                            <controls:TextImageButton Text="Gamble" Source="/Assets/Icons/Luck.png" />
-                            <controls:TextImageButton Text="Shop" Source="/Assets/Icons/Shop.png" />
-                            <controls:TextImageButton Text="Ability" Source="/Assets/Icons/Character.png" />
-                        </d:StackPanel>
-                    </StackPanel>
-                </ScrollViewer>
-            </Border>
-        </StackPanel>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="PromptText"
+                   Grid.Row="0"
+                   Margin="10,14,10,8"
+                   VerticalAlignment="Center"
+                   HorizontalAlignment="Center"
+                   Text="Choose your Path"
+                   Foreground="#28211A"
+                   FontFamily="Georgia"
+                   FontSize="34"
+                   TextWrapping="Wrap"
+                   TextAlignment="Center"/>
+
+        <Border Grid.Row="1" BorderBrush="#28211A" BorderThickness="1,0,1,0" Margin="10,0,10,10">
+            <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="Choices" HorizontalAlignment="Stretch" Orientation="Vertical">
+                    <d:StackPanel HorizontalAlignment="Stretch" Orientation="Vertical">
+                        <controls:TextImageButton Text="Go Left" Source="/Assets/Icons/BlankPage.png" />
+                        <controls:TextImageButton Text="Go Right" Source="/Assets/Icons/BlankPage.png" />
+                        <controls:TextImageButton Text="Battle" Source="/Assets/Icons/Monsters.png" />
+                        <controls:TextImageButton Text="Gamble" Source="/Assets/Icons/Luck.png" />
+                        <controls:TextImageButton Text="Shop" Source="/Assets/Icons/Shop.png" />
+                        <controls:TextImageButton Text="Ability" Source="/Assets/Icons/Character.png" />
+                    </d:StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
     </Grid>
 </UserControl>

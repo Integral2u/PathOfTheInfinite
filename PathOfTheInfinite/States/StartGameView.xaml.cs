@@ -6,6 +6,7 @@ using PathOfTheInfiniteCore.States;
 using PathOfTheInfiniteCore.World;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection.Metadata;
 using System.Text;
 using System.Windows;
@@ -158,6 +159,7 @@ namespace PathOfTheInfinite.States
 
         public async Task<IProgress> SetLoadingView()
         {
+            HideBusy();
             var r = await Application.Current.Dispatcher.InvokeAsync(async () =>
             {
                 await SwapLeftContentAsync(LoadingPage);
@@ -169,6 +171,7 @@ namespace PathOfTheInfinite.States
         {
             await Application.Current.Dispatcher.InvokeAsync(async () =>
             {
+                HideBusy();
                 if (CurrentGame.CurrentState == InteractionState.PROLOGUE)
                 {
                     await ShowPrologueAndBeginAsync();
@@ -236,6 +239,7 @@ namespace PathOfTheInfinite.States
             {
                 OnClick = () =>
                 {
+                    ShowBusy();
                     if (OnBegin is not null) OnBegin();
                     else ContinueWithPrompt?.Invoke(null);
                 }
@@ -247,6 +251,7 @@ namespace PathOfTheInfinite.States
 
         public async Task ShowBookResultAsync(BookEndInfo info, CancellationToken ct = default)
         {
+            HideBusy();
             var tcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             await Application.Current.Dispatcher.InvokeAsync(async () =>
             {
@@ -273,6 +278,7 @@ namespace PathOfTheInfinite.States
             bool requiresRoll,
             CancellationToken ct = default)
         {
+            HideBusy();
             var tcs = new TaskCompletionSource<CharacterSheet>(TaskCreationOptions.RunContinuationsAsynchronously);
             await Application.Current.Dispatcher.InvokeAsync(async () =>
             {
@@ -410,6 +416,7 @@ namespace PathOfTheInfinite.States
             CurrentStoryControl = page;
             var swap = Application.Current.Dispatcher.Invoke(() => SwapLeftContentAsync(page));
             await swap;
+            HideBusy();
             await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
         }
 
@@ -422,6 +429,9 @@ namespace PathOfTheInfinite.States
         public async Task AppendStoryAsync(string token)
         {
             if (string.IsNullOrEmpty(token)) return;
+            if (token.Any(c => !char.IsWhiteSpace(c)))
+                HideBusy();
+
             var page = await EnsureStoryPageAsync();
             await Application.Current.Dispatcher.InvokeAsync(() => page.AppendStoryToken(token));
         }
@@ -432,9 +442,20 @@ namespace PathOfTheInfinite.States
             {
                 var choicePage = new ChoicePage();
                 choicePage.SetChoices(state.Prompt, state.Options);
-                choicePage.OnSelected = option => OnChoiceSelected?.Invoke(option);
+                choicePage.OnSelected = option =>
+                {
+                    ShowBusy();
+                    OnChoiceSelected?.Invoke(option);
+                };
                 return choicePage;
             });
+            HideBusy();
+
+            // The scene turn is finished once choices exist. If the model
+            // produced no prose, the page's dots would otherwise pulse forever.
+            if (CurrentStoryControl is StoryPage storyPage)
+                await Application.Current.Dispatcher.InvokeAsync(storyPage.HideLoading);
+
             CurrentInteractionControl = page;
             ShowingInteraction = true;
             await Application.Current.Dispatcher.Invoke(() => SwapRightContentAsync(page));
@@ -443,17 +464,21 @@ namespace PathOfTheInfinite.States
 
         public async Task<BattleResult> ShowBattleAsync(BattleState state, Func<bool, CancellationToken, Task<BattleRound>> resolveRound, CancellationToken ct = default)
         {
+            HideBusy();
             var page = await Application.Current.Dispatcher.InvokeAsync(() => new BattlePage(CurrentGame, state, resolveRound));
             CurrentInteractionControl = page;
             ShowingInteraction = true;
             var swap = Application.Current.Dispatcher.Invoke(() => SwapRightContentAsync(page));
             await swap;
             await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
-            return await page.Completion.WaitAsync(ct);
+            var result = await page.Completion.WaitAsync(ct);
+            ShowBusy();
+            return result;
         }
 
         public async Task ShowShopAsync(ShopState state, Func<InventoryItem, Task> buy, Func<InventoryItem, Task> sell, CancellationToken ct = default)
         {
+            HideBusy();
             var page = await Application.Current.Dispatcher.InvokeAsync(() => new ShopPage(CurrentGame, state, buy, sell));
             CurrentInteractionControl = page;
             ShowingInteraction = true;
@@ -461,17 +486,21 @@ namespace PathOfTheInfinite.States
             await swap;
             await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
             await page.Completion.WaitAsync(ct);
+            ShowBusy();
         }
 
         public async Task<bool> ShowChanceAsync(ChanceState state, Func<bool, CancellationToken, Task<ChanceRoll>> roll, CancellationToken ct = default)
         {
+            HideBusy();
             var page = await Application.Current.Dispatcher.InvokeAsync(() => new ChancePage(CurrentGame, state, roll));
             CurrentInteractionControl = page;
             ShowingInteraction = true;
             var swap = Application.Current.Dispatcher.Invoke(() => SwapRightContentAsync(page));
             await swap;
             await Application.Current.Dispatcher.InvokeAsync(SetStoryOptionsIsEnabled);
-            return await page.Completion.WaitAsync(ct);
+            var result = await page.Completion.WaitAsync(ct);
+            ShowBusy();
+            return result;
         }
 
         private async Task<StoryPage> EnsureStoryPageAsync()
@@ -479,6 +508,23 @@ namespace PathOfTheInfinite.States
             if (CurrentStoryControl is StoryPage existing) return existing;
             await BeginStoryPageAsync();
             return (StoryPage)CurrentStoryControl!;
+        }
+
+        private void ShowBusy() => SetBusy(Visibility.Visible);
+
+        private void HideBusy() => SetBusy(Visibility.Collapsed);
+
+        private void SetBusy(Visibility visibility)
+        {
+            // Engine callbacks can arrive off the UI thread (for example when a
+            // battle page completes), so marshal the overlay update.
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(() => BusyOverlay.Visibility = visibility));
+                return;
+            }
+
+            BusyOverlay.Visibility = visibility;
         }
 
         private void SetStoryOptionsIsEnabled() => StoryButton.IsEnabled = CurrentInteractionControl != null && !ShowingInteraction;
@@ -518,6 +564,7 @@ namespace PathOfTheInfinite.States
 
         private async Task ShowSidePageAsync(UserControl page)
         {
+            HideBusy();
             ShowingInteraction = false;
             var swap = Application.Current.Dispatcher.Invoke(() => SwapRightContentAsync(page));
             await swap;
@@ -534,6 +581,7 @@ namespace PathOfTheInfinite.States
 
         public async void ShowSaveGame()
         {
+            HideBusy();
             ShowingInteraction = false;
             await Application.Current.Dispatcher.InvokeAsync(async () =>
             {

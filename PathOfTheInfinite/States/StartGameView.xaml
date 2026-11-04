@@ -48,6 +48,23 @@
                 <ContentControl x:Name="RightPageA" Margin="720,100,0,0" Width="500" Height="580" HorizontalAlignment="Left" VerticalAlignment="Top"/>
                 <ContentControl x:Name="RightPageB" Margin="720,100,0,0" Width="500" Height="580" HorizontalAlignment="Left" VerticalAlignment="Top"/>
 
+                <!-- Shown from the moment a choice is committed until the first
+                     story token or the next interaction page arrives. -->
+                <Grid x:Name="BusyOverlay"
+                      Margin="720,100,0,0"
+                      Width="500"
+                      Height="580"
+                      HorizontalAlignment="Left"
+                      VerticalAlignment="Top"
+                      Background="#E6F2EFE4"
+                      Visibility="Collapsed"
+                      Panel.ZIndex="20">
+                    <controls:InkLoadingIndicator Width="120"
+                                                  Height="40"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"/>
+                </Grid>
+
                 <Grid x:Name="LeftPageNavigation" Margin="180,545,0,0" Height="80" Width="500" Visibility="Visible" HorizontalAlignment="Left">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <controls:ImageButton x:Name="StoryButton" Height="75" Source="/Assets/Icons/Story.png" OnClick="StoryButton_Click"/>
