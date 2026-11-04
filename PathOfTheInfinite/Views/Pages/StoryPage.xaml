@@ -20,15 +20,16 @@
             <Button x:Name="PreviousPageButton"
                     HorizontalAlignment="Left"
                     VerticalAlignment="Center"
-                    Click="PreviousPage_Click"
                     ToolTip="Previous page"
                     Foreground="#28211A"
                     Background="Transparent"
                     BorderThickness="0"
                     Padding="8,0"
                     FontFamily="Georgia"
-                    FontSize="20"
-                    Content="◀">
+                    FontSize="20">
+                <Button.Content>
+                    <Image Source="/Assets/Icons/Back.png" Width="24" Height="24" Stretch="Uniform"/>
+                </Button.Content>
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
                         <Border Background="Transparent" Padding="{TemplateBinding Padding}">
@@ -49,15 +50,16 @@
             <Button x:Name="NextPageButton"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
-                    Click="NextPage_Click"
                     ToolTip="Next page"
                     Foreground="#28211A"
                     Background="Transparent"
                     BorderThickness="0"
                     Padding="8,0"
                     FontFamily="Georgia"
-                    FontSize="20"
-                    Content="▶">
+                    FontSize="20">
+                <Button.Content>
+                    <Image Source="/Assets/Icons/Forward.png" Width="24" Height="24" Stretch="Uniform"/>
+                </Button.Content>
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
                         <Border Background="Transparent" Padding="{TemplateBinding Padding}">
@@ -74,11 +76,10 @@
 
         <ScrollViewer x:Name="StoryScroller"
                       Grid.Row="2"
+                      VerticalAlignment="Top"
                       VerticalScrollBarVisibility="Hidden"
                       HorizontalScrollBarVisibility="Disabled"
-                      Padding="16,2,16,10"
-                      ScrollChanged="StoryScroller_ScrollChanged"
-                      SizeChanged="StoryScroller_SizeChanged">
+                      Padding="16,2,16,10">
             <controls:BurningTextBlock x:Name="Story" TextWrapping="Wrap" FontFamily="Georgia" FontSize="22" LineHeight="32"/>
         </ScrollViewer>
 

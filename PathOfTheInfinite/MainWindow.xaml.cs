@@ -30,6 +30,8 @@ public partial class MainWindow : Window, IMainWindow
     private static readonly MediaPlayer SoundEffect = new();
 
     public IReadOnlyDictionary<string, List<string>> ImageMap { get; }
+    public IReadOnlyList<string> MonsterImageNames { get; }
+    public IReadOnlyList<string> RandomMonsterImages { get; }
     public MainWindow()
     {
         InitializeComponent();
@@ -45,54 +47,48 @@ public partial class MainWindow : Window, IMainWindow
             IsClosing = true;
             Engine.Shutdown(true);
         };
-        ImageMap = BuildImageMap();
+
+        var monsters = BuildMonsterImageMap();
+        ImageMap = monsters.Map;
+        MonsterImageNames = monsters.Names;
+        RandomMonsterImages = monsters.Random;
 
         CurrentHost.Opacity = 1;
         CurrentHost.Content = new BootStrapView();
     }
 
-    private static Dictionary<string, List<string>> BuildImageMap()
+    private static (Dictionary<string, List<string>> Map, List<string> Names, List<string> Random) BuildMonsterImageMap()
     {
-        var map = new Dictionary<string, List<string>>();
+        var map = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var random = new List<string>();
         var monsters = Path.Combine(AppContext.BaseDirectory, @"Assets\Monsters");
         if (Directory.Exists(monsters))
         {
             foreach (var file in Directory.GetFiles(monsters, "*.png"))
             {
-                var names = Path.GetFileNameWithoutExtension(file).Split(',');
-                foreach (var name in names)
+                var tokens = Path.GetFileNameWithoutExtension(file)
+                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+                if (tokens.Any(token => token.Equals("random", StringComparison.OrdinalIgnoreCase)))
+                    random.Add(file);
+
+                foreach (var token in tokens)
                 {
-                    if (map.TryGetValue(name, out List<string>? value)) value.Add(file);
-                    else map[name] = [file];
+                    if (string.IsNullOrWhiteSpace(token)) continue;
+                    if (token.Equals("random", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (int.TryParse(token, out _)) continue;
+
+                    if (map.TryGetValue(token, out List<string>? value)) value.Add(file);
+                    else map[token] = [file];
                 }
             }
         }
 
-        var profiles = Path.Combine(AppContext.BaseDirectory, @"Assets\Profiles");
-        if (!Directory.Exists(profiles)) return map;
+        var names = map.Keys
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
-        foreach (var architype in Enum.GetValues<CharacterArchetype>())
-        {
-            var archetypeName = architype.ToString();
-
-            for (var v = 1; v <= CharacterImageSetHelpers.GetVariantCount(architype, Gender.Male); v++)
-            {
-                var file = Path.Combine(profiles, $"BM_{v}_Attack.png");
-                if (map.TryGetValue(archetypeName, out List<string>? value1)) value1.Add(file);
-                else map[archetypeName] = [file];
-                if (map.TryGetValue($"Male {archetypeName}", out List<string>? value2)) value2.Add(file);
-                else map[$"Male {archetypeName}"] = [file];
-            }
-            for (var v = 1; v <= CharacterImageSetHelpers.GetVariantCount(architype, Gender.Female); v++)
-            {
-                var file = Path.Combine(profiles, $"BF_{v}_Attack.png");
-                if (map.TryGetValue(archetypeName, out List<string>? value1)) value1.Add(file);
-                else map[archetypeName] = [file];
-                if (map.TryGetValue($"Female {archetypeName}", out List<string>? value2)) value2.Add(file);
-                else map[$"Female {archetypeName}"] = [file];
-            }
-        }
-        return map;
+        return (map, names, random);
     }
 
     public static async void PlayUISoundEffect(UISoundEffects effect)

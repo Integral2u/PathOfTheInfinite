@@ -149,7 +149,12 @@ namespace PathOfTheInfiniteCore
             SaveGame.CurrentState = InteractionState.GENERATING;
             if (startNewPage)
                 await GameStateView.BeginStoryPageAsync();
+            else
+                await GameStateView.SetStoryLoadingAsync(true);
+
             var scene = await InvokeAgentAsync(GetStoryArcWriter(), null, BuildScenePrompt(), appendToStory: true, ct);
+            await GameStateView.SetStoryLoadingAsync(false);
+
             if (!string.IsNullOrWhiteSpace(scene.Text))
             {
                 _lastScene = scene.Text;
@@ -162,7 +167,16 @@ namespace PathOfTheInfiniteCore
                 });
             }
 
-            var choices = await GetChoicesAsync(_lastScene, ct);
+            await GameStateView.SetThinkingAsync(true);
+            ChoiceState choices;
+            try
+            {
+                choices = await GetChoicesAsync(_lastScene, ct);
+            }
+            finally
+            {
+                await GameStateView.SetThinkingAsync(false);
+            }
             SaveGame.CurrentState = InteractionState.CHOICE;
             SaveGame.ChoiceState = choices;
             await GameStateView.ShowChoicesAsync(choices);
@@ -221,7 +235,16 @@ namespace PathOfTheInfiniteCore
                 Present the choices that follow this outcome. Include at least Continue.
                 Do not narrate the next scene. A chance outcome is relayed to the story writer.
                 """);
-            var turn = await InvokeAgentAsync(session, baseSnapshot, prompt, appendToStory: false, ct);
+            await GameStateView.SetThinkingAsync(true);
+            AgentTurn turn;
+            try
+            {
+                turn = await InvokeAgentAsync(session, baseSnapshot, prompt, appendToStory: false, ct);
+            }
+            finally
+            {
+                await GameStateView.SetThinkingAsync(false);
+            }
             var options = ReadChoiceOptions(turn.ToolCall, "present_choices");
             options = options
                 .Where(option => ChoiceRules.For(option.ActionType).Consume != ConsumeScope.Book
@@ -239,7 +262,6 @@ namespace PathOfTheInfiniteCore
             {
                 options.Insert(0, new ChoiceOption("continue", "Continue", new StoryAction()));
             }
-
             var promptText = turn.ToolCall?["arguments"] is JsonObject args
                 ? ReadString(args, "prompt") ?? "What now?"
                 : "What now?";
@@ -546,7 +568,9 @@ namespace PathOfTheInfiniteCore
                 Player total: {playerTotal}{(round.LuckBonus > 0 ? $" (+ Luck {round.LuckBonus})" : string.Empty)}
                 Enemy total: {enemyTotal}
                 Result: {DescribeBattle(state.Result, state.Enemy)}
-                Narrate the exchange in 1-2 sentences.
+                Narrate only this exchange in one short sentence of about 13 words,
+                never more than 17 words. Do not summarize the fight or write a paragraph.
+                This is a fantasy story, not a coding task: never write code or corrections.
                 """);
             var turn = await InvokeAgentAsync(
                 GetBattleNarrator(false),
@@ -555,9 +579,10 @@ namespace PathOfTheInfiniteCore
                 appendToStory: false,
                 ct);
 
-            state.Commentary.Add(string.IsNullOrWhiteSpace(turn.Text)
+            var narration = BattleNarration.Shorten(turn.Text);
+            state.Commentary.Add(string.IsNullOrWhiteSpace(narration)
                 ? DescribeBattle(state.Result, state.Enemy)
-                : turn.Text);
+                : narration);
             return round;
         }
 
@@ -691,17 +716,32 @@ namespace PathOfTheInfiniteCore
                 return requested;
 
             var map = Interface.ImageMap;
-            if (map.Count == 0) return null;
-
             foreach (var candidate in new[] { requested, name, type })
             {
                 if (string.IsNullOrWhiteSpace(candidate)) continue;
+
                 var key = map.Keys.FirstOrDefault(k =>
-                    k.Equals(candidate, StringComparison.InvariantCultureIgnoreCase) ||
+                    k.Equals(candidate, StringComparison.InvariantCultureIgnoreCase));
+                key ??= map.Keys.FirstOrDefault(k =>
+                    candidate.Contains(k, StringComparison.InvariantCultureIgnoreCase) ||
                     k.Contains(candidate, StringComparison.InvariantCultureIgnoreCase));
+
                 if (key is not null)
                     return map[key].FirstOrDefault();
             }
+
+            // The model invented a creature name we don't have. Fall back to a
+            // file tagged ",random" so the battle page still gets an image.
+            var randomPool = Interface.RandomMonsterImages;
+            if (randomPool.Count > 0)
+                return randomPool[Random.Shared.Next(randomPool.Count)];
+
+            var allImages = map.Values
+                .SelectMany(files => files)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            if (allImages.Count > 0)
+                return allImages[Random.Shared.Next(allImages.Count)];
 
             return null;
         }
@@ -973,7 +1013,16 @@ namespace PathOfTheInfiniteCore
             {
                 // Same rule as the choice prompt: this agent returns a tool call,
                 // and its prose is recovery/chat text, not narration.
-                var turn = await InvokeAgentAsync(session, baseSnapshot, BuildConsequencePrompt(choice, result), appendToStory: false, ct);
+                await GameStateView.SetThinkingAsync(true);
+                AgentTurn turn;
+                try
+                {
+                    turn = await InvokeAgentAsync(session, baseSnapshot, BuildConsequencePrompt(choice, result), appendToStory: false, ct);
+                }
+                finally
+                {
+                    await GameStateView.SetThinkingAsync(false);
+                }
                 var tool = turn.ToolCall?["tool"]?.GetValue<string>();
                 var args = turn.ToolCall?["arguments"] as JsonObject;
 
@@ -1009,10 +1058,22 @@ namespace PathOfTheInfiniteCore
 
         private async Task<string> RunBattleFromArgsAsync(JsonObject args, CancellationToken ct)
         {
-            var enemy = new EnemySpec(
-                ReadString(args, "name") ?? "Unknown Foe",
-                ReadString(args, "type") ?? "humanoid",
-                ReadString(args, "image"));
+            // Small models sometimes call begin_combat with no name. Fall back to
+            // a real monster name so the battle page always has a face to show.
+            var name = ReadString(args, "name");
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                var known = Interface.MonsterImageNames;
+                name = known.Count > 0 ? known[Random.Shared.Next(known.Count)] : "Unknown Foe";
+            }
+
+            var type = ReadString(args, "type");
+            if (string.IsNullOrWhiteSpace(type)) type = "humanoid";
+
+            var image = ReadString(args, "image");
+            if (string.IsNullOrWhiteSpace(image)) image = name;
+
+            var enemy = new EnemySpec(name.Trim(), type.Trim(), image.Trim());
             var outcome = await RunBattleAsync(new BattleAction(enemy), ct);
             SaveGame.PendingBattle = null;
             return outcome.Summary;
@@ -1113,7 +1174,10 @@ namespace PathOfTheInfiniteCore
 
                 {EndingGuidance(false)}
 
-                Write the next scene in 2-4 short paragraphs and end at a decision point.
+                Write the next scene in 1-2 short paragraphs (about 80-140 words,
+                never more than 180 words) and end at a decision point.
+                This is a fantasy story, not a coding or technical task: never write
+                code, Python, pseudocode, error messages, or corrections.
                 Start with new narration. Do not repeat the opening, the story so far,
                 these instructions, or any heading/label. Plain prose only.
                 """);
@@ -1305,6 +1369,10 @@ namespace PathOfTheInfiniteCore
             return session.GetSnapshot();
         }
 
+        /// <summary>Keep a model's configured limit but never exceed the agent's budget.</summary>
+        private static int ClampMaxNewTokens(int configured, int limit)
+            => configured <= 0 ? limit : Math.Min(configured, limit);
+
         private bool BuildCaches(bool debug, CancellationTokenSource cancellationToken, IProgress<float> progress, out string[] errors)
         {
             var totalP = 5f;
@@ -1403,7 +1471,7 @@ namespace PathOfTheInfiniteCore
 
                 StoryArcWriter = new ChatSession<StandardGeneratorBuilder<KVCacherBuilder>, KVCacherBuilder>(model.Transformer, model.Tokenizer, model.Meta, AgentBuilders.GetStoryArcWriter(options.Sampling, this, debug, OnStoryArcWriterEvent), null, null, StoryArcWriterProgress, null, null, model.Formatter, maxCacheLen: options.MaxTokens)
                 {
-                    MaxNewTokens = options.Generation.MaxNewTokens,
+                    MaxNewTokens = ClampMaxNewTokens(options.Generation.MaxNewTokens, 320),
                     MaxTokens = options.MaxTokens,
                     MaxToolCallsPerTurn = options.MaxToolCallsPerTurn,
                     Temperature = options.Sampling.Temperature,
@@ -1492,7 +1560,7 @@ namespace PathOfTheInfiniteCore
 
                 BattleNarrator = new ChatSession<StandardGeneratorBuilder<KVCacherBuilder>, KVCacherBuilder>(model.Transformer, model.Tokenizer, model.Meta, AgentBuilders.GetBattleNarrator(options.Sampling, this, debug, OnBattleNarratorEvent), null, null, BattleNarratorProgress, null, null, model.Formatter, maxCacheLen: options.MaxTokens)
                 {
-                    MaxNewTokens = options.Generation.MaxNewTokens,
+                    MaxNewTokens = ClampMaxNewTokens(options.Generation.MaxNewTokens, 64),
                     MaxTokens = options.MaxTokens,
                     MaxToolCallsPerTurn = options.MaxToolCallsPerTurn,
                     Temperature = options.Sampling.Temperature,

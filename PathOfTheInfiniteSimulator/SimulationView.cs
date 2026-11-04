@@ -89,6 +89,9 @@ namespace PathOfTheInfiniteSimulator
             return Task.CompletedTask;
         }
 
+        public Task SetThinkingAsync(bool visible) => Task.CompletedTask;
+        public Task SetStoryLoadingAsync(bool visible) => Task.CompletedTask;
+
         public Task ShowChoicesAsync(ChoiceState state)
         {
             _transcript.AppendLine();

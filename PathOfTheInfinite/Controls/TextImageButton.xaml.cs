@@ -40,6 +40,21 @@ namespace PathOfTheInfinite.Controls
             get => (string)GetValue(TextProperty);
             set => SetValue(TextProperty, value);
         }
+
+        public static readonly DependencyProperty ScaleTextToFitProperty = DependencyProperty.Register(
+        name: "ScaleTextToFit",
+        propertyType: typeof(bool),
+        ownerType: typeof(TextImageButton),
+        typeMetadata: new PropertyMetadata(false));
+        /// <summary>
+        /// When true, the label shrinks to fit a fixed-height button instead of
+        /// wrapping. Use this for battle and chance action buttons.
+        /// </summary>
+        public bool ScaleTextToFit
+        {
+            get => (bool)GetValue(ScaleTextToFitProperty);
+            set => SetValue(ScaleTextToFitProperty, value);
+        }
         public event EventHandler? OnClick;
         public TextImageButton()
         {

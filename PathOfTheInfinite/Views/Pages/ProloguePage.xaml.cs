@@ -1,17 +1,9 @@
-﻿using PathOfTheInfiniteCore;
+﻿using PathOfTheInfinite.Controls;
+using PathOfTheInfiniteCore;
 using PathOfTheInfiniteCore.World;
-using System;
-using System.Collections.Generic;
-using System.Text;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
 
 namespace PathOfTheInfinite.Views.Pages
 {
@@ -20,29 +12,35 @@ namespace PathOfTheInfinite.Views.Pages
     /// </summary>
     public partial class ProloguePage : UserControl
     {
+        private readonly ReadingPager _pager;
+
         public ProloguePage()
         {
             InitializeComponent();
+            _pager = new ReadingPager(StoryScroller, Story, PreviousPageButton, NextPageButton, PageIndicator);
         }
-        public ProloguePage(SaveGame currentGame)
+
+        public ProloguePage(SaveGame currentGame) : this()
         {
-            InitializeComponent();
-            CharacterLevel.Text = $"Book {StoryHelpers.IntToRoman(currentGame.CharacterSheet.Level+1)} Prologue";
+            CharacterLevel.Text = $"Book {StoryHelpers.IntToRoman(currentGame.CharacterSheet.Level + 1)} Prologue";
             Loaded += async (_, _) => await StreamStoryPageAsync(currentGame.Prologue);
         }
 
-        public ProloguePage(string title, string text)
+        public ProloguePage(string title, string text) : this()
         {
-            InitializeComponent();
             CharacterLevel.Text = title;
             Loaded += async (_, _) => await StreamStoryPageAsync(text);
         }
+
         private async Task StreamStoryPageAsync(string text)
         {
             if (string.IsNullOrEmpty(text)) return;
+
+            _pager.ResetToStart();
             foreach (var word in text.Split(' '))
             {
                 Story.AppendToken(word + " ");
+                _pager.QueueUpdate();
                 await Task.Delay(120);
             }
         }

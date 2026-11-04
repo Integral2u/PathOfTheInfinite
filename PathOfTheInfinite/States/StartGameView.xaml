@@ -56,7 +56,7 @@
                       Height="580"
                       HorizontalAlignment="Left"
                       VerticalAlignment="Top"
-                      Background="#E6F2EFE4"
+                      Background="Transparent"
                       Visibility="Collapsed"
                       Panel.ZIndex="20">
                     <controls:InkLoadingIndicator Width="120"

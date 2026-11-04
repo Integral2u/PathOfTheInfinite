@@ -436,6 +436,49 @@ namespace PathOfTheInfinite.States
             await Application.Current.Dispatcher.InvokeAsync(() => page.AppendStoryToken(token));
         }
 
+        /// <summary>
+        /// Shows the right-page ink dots while an agent is thinking or calling a
+        /// tool, and hides the left page's dots so only one loader is visible.
+        /// </summary>
+        public async Task SetThinkingAsync(bool visible)
+        {
+            if (Application.Current is null)
+            {
+                SetBusy(visible ? Visibility.Visible : Visibility.Collapsed);
+                return;
+            }
+
+            await Application.Current.Dispatcher.InvokeAsync(() =>
+            {
+                if (visible && CurrentStoryControl is StoryPage storyPage)
+                    storyPage.HideLoading();
+
+                BusyOverlay.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            });
+        }
+
+        /// <summary>
+        /// Shows or hides the left page's ink dots while the story writer works.
+        /// The right-page overlay is used for tool waits instead, so only one
+        /// loader is visible at a time.
+        /// </summary>
+        public async Task SetStoryLoadingAsync(bool visible)
+        {
+            if (Application.Current is null) return;
+
+            await Application.Current.Dispatcher.InvokeAsync(() =>
+            {
+                if (visible)
+                    BusyOverlay.Visibility = Visibility.Collapsed;
+
+                if (CurrentStoryControl is StoryPage storyPage)
+                {
+                    if (visible) storyPage.BeginLoading();
+                    else storyPage.HideLoading();
+                }
+            });
+        }
+
         public async Task ShowChoicesAsync(ChoiceState state)
         {
             var page = await Application.Current.Dispatcher.InvokeAsync(() =>

@@ -58,22 +58,28 @@
             </StackPanel>
         </Grid>
 
-        <StackPanel Grid.Row="3" Margin="4,0,4,8">
-            <TextBlock x:Name="RollText"
-                       TextWrapping="Wrap"
-                       TextAlignment="Center"
-                       FontFamily="Georgia"
-                       FontSize="14"
-                       Foreground="#6B5B45"
-                       MinHeight="20"/>
-            <TextBlock x:Name="CommentaryText"
-                       TextWrapping="Wrap"
-                       TextAlignment="Center"
-                       FontFamily="Georgia"
-                       FontSize="16"
-                       Foreground="#28211A"
-                       MinHeight="36"/>
-        </StackPanel>
+        <ScrollViewer Grid.Row="3"
+                      MaxHeight="86"
+                      Margin="4,0,4,8"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <TextBlock x:Name="RollText"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           FontFamily="Georgia"
+                           FontSize="14"
+                           Foreground="#6B5B45"
+                           MinHeight="20"/>
+                <TextBlock x:Name="CommentaryText"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           FontFamily="Georgia"
+                           FontSize="16"
+                           Foreground="#28211A"
+                           MinHeight="36"/>
+            </StackPanel>
+        </ScrollViewer>
 
         <StackPanel Grid.Row="4">
             <TextBlock x:Name="ResultText"
@@ -90,8 +96,8 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <controls:TextImageButton x:Name="AttackButton" Text="Attack" Source="/Assets/Icons/Monsters.png" Height="52" OnClick="Attack_Click"/>
-                <controls:TextImageButton x:Name="AttackLuckButton" Grid.Column="1" Text="Attack with Luck" Source="/Assets/Icons/Luck.png" Height="52" OnClick="AttackLuck_Click"/>
+                <controls:TextImageButton x:Name="AttackButton" Text="Attack" Source="/Assets/Icons/Monsters.png" Height="52" ScaleTextToFit="True" OnClick="Attack_Click"/>
+                <controls:TextImageButton x:Name="AttackLuckButton" Grid.Column="1" Text="Attack with Luck" Source="/Assets/Icons/Luck.png" Height="52" ScaleTextToFit="True" OnClick="AttackLuck_Click"/>
             </Grid>
 
             <controls:TextImageButton x:Name="FinishButton" Text="Continue" Source="/Assets/Icons/Forward.png" Height="52" Margin="0,4,0,0" Visibility="Collapsed" OnClick="Finish_Click"/>

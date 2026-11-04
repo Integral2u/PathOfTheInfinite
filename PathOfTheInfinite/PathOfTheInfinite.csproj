@@ -18,12 +18,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="Assets\Monsters\**\*.png">
+    <Content Include="Assets\Monsters\**\*.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-    <None Update="Assets\Profiles\**\*.png">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
+    </Content>
   </ItemGroup>
 
   <ItemGroup>

@@ -9,6 +9,8 @@ namespace PathOfTheInfiniteCore
     public interface IMainWindow
     {
         IReadOnlyDictionary<string, List<string>> ImageMap { get; }
+        IReadOnlyList<string> MonsterImageNames { get; }
+        IReadOnlyList<string> RandomMonsterImages { get; }
         public Task<IMainMenu> SetMainMenu();
         public Task<INewGame> SetNewGame();
         public Task<IStartGame> SetStartGame(SaveGame currentGame);

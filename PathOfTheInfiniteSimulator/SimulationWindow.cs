@@ -6,6 +6,8 @@ namespace PathOfTheInfiniteSimulator
     public sealed class SimulationWindow(SimulationView view) : IMainWindow
     {
         public IReadOnlyDictionary<string, List<string>> ImageMap { get; } = new Dictionary<string, List<string>>();
+        public IReadOnlyList<string> MonsterImageNames { get; } = [];
+        public IReadOnlyList<string> RandomMonsterImages { get; } = [];
 
         public Task<IMainMenu> SetMainMenu() => throw new NotSupportedException();
         public Task<INewGame> SetNewGame() => throw new NotSupportedException();

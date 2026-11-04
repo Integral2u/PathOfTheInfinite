@@ -22,6 +22,8 @@ namespace PathOfTheInfiniteCore.States
         Task BeginStoryPageAsync();
         Task UpdateStoryTurnAsync(int turn);
         Task AppendStoryAsync(string token);
+        Task SetThinkingAsync(bool visible);
+        Task SetStoryLoadingAsync(bool visible);
         Task ShowBookResultAsync(BookEndInfo info, CancellationToken ct = default);
         Task<CharacterSheet> ShowCharacterBuilderAsync(SaveGame game, int bonusPoints, bool bonusAbility, bool requiresRoll, CancellationToken ct = default);
         Task ShowHealthChangeAsync(int delta, CancellationToken ct = default);

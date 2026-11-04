@@ -6,6 +6,64 @@
              xmlns:local="clr-namespace:PathOfTheInfinite.Controls"
              mc:Ignorable="d" 
              d:DesignHeight="47" d:DesignWidth="458" Background="Transparent">
+    <UserControl.Resources>
+        <Style x:Key="ButtonLabelBase" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Georgia"/>
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="Foreground" Value="#000000"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Style.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"/>
+                        <Condition Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"/>
+                    </MultiDataTrigger.Conditions>
+                    <MultiDataTrigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <ColorAnimation Storyboard.TargetProperty="(TextBlock.Foreground).(SolidColorBrush.Color)"
+                                                To="#D9642B" Duration="0:0:0.25"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </MultiDataTrigger.EnterActions>
+                    <MultiDataTrigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <ColorAnimation Storyboard.TargetProperty="(TextBlock.Foreground).(SolidColorBrush.Color)"
+                                                To="#000000" Duration="0:0:0.25"/>
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </MultiDataTrigger.ExitActions>
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Default: wrap long choice labels so they stay readable. -->
+        <Style x:Key="WrappedButtonLabel" TargetType="TextBlock" BasedOn="{StaticResource ButtonLabelBase}">
+            <Setter Property="Margin" Value="5,8"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Text" Value="{Binding Text, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ScaleTextToFit, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Fixed-height actions (battle rolls): shrink to fit instead of wrapping. -->
+        <Style x:Key="ScaledButtonLabel" TargetType="TextBlock" BasedOn="{StaticResource ButtonLabelBase}">
+            <Setter Property="Margin" Value="5,4"/>
+            <Setter Property="TextWrapping" Value="NoWrap"/>
+            <Setter Property="Text" Value="{Binding Text, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ScaleTextToFit, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
     <UserControl.Style>
         <Style TargetType="UserControl">
             <Style.Triggers>
@@ -28,43 +86,25 @@
                                     <ColumnDefinition Width="40"/>
                                 </Grid.ColumnDefinitions>
 
-                                <!-- Text: fades to orange while the whole button is hovered.
-                                     Wrap instead of shrinking in a Viewbox so long
-                                     choice labels stay readable. -->
-                                <TextBlock FontFamily="Georgia" FontSize="20" Margin="5,8"
-                                           Foreground="#000000"
-                                           TextWrapping="Wrap"
-                                           VerticalAlignment="Center"
-                                           Text="{Binding Text, RelativeSource={RelativeSource AncestorType=UserControl}}">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Style.Triggers>
-                                                <MultiDataTrigger>
-                                                    <MultiDataTrigger.Conditions>
-                                                        <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"/>
-                                                        <Condition Binding="{Binding IsEnabled, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"/>
-                                                    </MultiDataTrigger.Conditions>
-                                                    <MultiDataTrigger.EnterActions>
-                                                        <BeginStoryboard>
-                                                            <Storyboard>
-                                                                <ColorAnimation Storyboard.TargetProperty="(TextBlock.Foreground).(SolidColorBrush.Color)"
-                                                                                To="#D9642B" Duration="0:0:0.25"/>
-                                                            </Storyboard>
-                                                        </BeginStoryboard>
-                                                    </MultiDataTrigger.EnterActions>
-                                                    <MultiDataTrigger.ExitActions>
-                                                        <BeginStoryboard>
-                                                            <Storyboard>
-                                                                <ColorAnimation Storyboard.TargetProperty="(TextBlock.Foreground).(SolidColorBrush.Color)"
-                                                                                To="#000000" Duration="0:0:0.25"/>
-                                                            </Storyboard>
-                                                        </BeginStoryboard>
-                                                    </MultiDataTrigger.ExitActions>
-                                                </MultiDataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
+                                <Grid Grid.Column="0">
+                                    <TextBlock Style="{StaticResource WrappedButtonLabel}"/>
+                                    <Viewbox Stretch="Uniform"
+                                             StretchDirection="DownOnly"
+                                             HorizontalAlignment="Stretch"
+                                             VerticalAlignment="Center">
+                                        <Viewbox.Style>
+                                            <Style TargetType="Viewbox">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ScaleTextToFit, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Viewbox.Style>
+                                        <TextBlock Style="{StaticResource ScaledButtonLabel}"/>
+                                    </Viewbox>
+                                </Grid>
 
                                 <Image Grid.Column="1" Source="{Binding Source, RelativeSource={RelativeSource AncestorType=UserControl}}" Stretch="Uniform"/>
 
