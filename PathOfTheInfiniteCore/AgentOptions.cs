@@ -24,7 +24,7 @@ namespace PathOfTheInfiniteCore
         /// unique-best fuzzy matching for tool and argument names. Not exposed
         /// in the game UI; edit the agent entry in the settings file to opt in.
         /// </summary>
-        public ToolCallRecoveryMode ToolCallRecovery { get; set; } = ToolCallRecoveryMode.Lenient;
+        public ToolCallRecoveryMode ToolCallRecovery { get; set; } = ToolCallRecoveryMode.Loose;
 
         /// <summary>
         /// Gets defaults for differnet agents, this is a prime vector for improving output.
