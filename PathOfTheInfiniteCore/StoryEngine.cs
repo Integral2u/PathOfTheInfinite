@@ -208,6 +208,8 @@ namespace PathOfTheInfiniteCore
             var prompt = turn.ToolCall?["arguments"] is JsonObject args
                 ? ReadString(args, "prompt") ?? "What do you do?"
                 : "What do you do?";
+            prompt = StoryTextSanitizer.Clean(prompt);
+            if (string.IsNullOrWhiteSpace(prompt)) prompt = "What do you do?";
 
             SaveGame.PendingBattle = options
                 .Where(option => ChoiceRules.For(option.ActionType).StartsPendingBattle)
@@ -265,6 +267,8 @@ namespace PathOfTheInfiniteCore
             var promptText = turn.ToolCall?["arguments"] is JsonObject args
                 ? ReadString(args, "prompt") ?? "What now?"
                 : "What now?";
+            promptText = StoryTextSanitizer.Clean(promptText);
+            if (string.IsNullOrWhiteSpace(promptText)) promptText = "What now?";
 
             SaveGame.PendingBattle = options
                 .Where(option => ChoiceRules.For(option.ActionType).StartsPendingBattle)
