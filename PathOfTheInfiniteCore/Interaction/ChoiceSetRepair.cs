@@ -52,5 +52,64 @@ namespace PathOfTheInfiniteCore.Interaction
             trace?.Invoke("Choice set had no enabled option; added Continue");
             return options;
         }
+
+        /// <summary>
+        /// Guarantees a real decision. A normal set gets Continue first and
+        /// non-combat alternatives after it. A pending battle keeps the fight but
+        /// gains a check to avoid it, because story options are inactive while a
+        /// battle is pending. Call this after <see cref="EnsurePlayable"/>.
+        /// </summary>
+        public static List<ChoiceOption> EnsureMinimumChoices(
+            List<ChoiceOption> options,
+            BattleAction? pendingBattle,
+            int minimum = 3,
+            Action<string>? trace = null)
+        {
+            if (pendingBattle is not null)
+            {
+                options = EnsurePlayable(options, pendingBattle, trace);
+                if (options.Count(option => option.Enabled) < 2
+                    && !options.Any(option => option.Id == "slip-away"))
+                {
+                    options.Add(new ChoiceOption("slip-away", "Try to slip away", new CheckAction("Stamina", 9)));
+                    trace?.Invoke("Pending-battle choice set repaired with an avoidance check");
+                }
+
+                return options;
+            }
+
+            var repaired = false;
+            if (!options.Any(option => option.ActionType == ActionType.Story
+                    && option.Label.Contains("continue", StringComparison.OrdinalIgnoreCase)))
+            {
+                options.Insert(0, new ChoiceOption("continue", "Continue", new StoryAction()));
+                repaired = true;
+            }
+
+            foreach (var (id, label) in FallbackAlternatives)
+            {
+                if (options.Count >= minimum)
+                    break;
+                if (options.Any(option => string.Equals(option.Label, label, StringComparison.OrdinalIgnoreCase)))
+                    continue;
+                if (options.Any(option => option.Id == id))
+                    continue;
+
+                options.Add(new ChoiceOption(id, label, new StoryAction()));
+                repaired = true;
+            }
+
+            if (repaired)
+                trace?.Invoke($"Choice set repaired to {options.Count} option(s)");
+
+            return options;
+        }
+
+        private static readonly (string Id, string Label)[] FallbackAlternatives =
+        [
+            ("look-around", "Look around carefully"),
+            ("press-on", "Press on"),
+            ("prepare", "Prepare for what comes next")
+        ];
     }
 }

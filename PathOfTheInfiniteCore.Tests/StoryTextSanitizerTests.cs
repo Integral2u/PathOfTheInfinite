@@ -202,5 +202,106 @@ namespace PathOfTheInfiniteCore.Tests
                 "The response was swift. He served as an aid.",
                 StoryTextSanitizer.Clean("The response was swift. He served as an aid."));
         }
+
+        [Fact]
+        public void DropsChoicePointMenuTail()
+        {
+            var result = StoryTextSanitizer.Clean(
+                "The ropes creak underfoot. Each step is slow. Choice Point:\n" +
+                "Should they climb higher? Or rest here?\nChoices:\nClimb Further\nRest Here");
+
+            Assert.Equal("The ropes creak underfoot. Each step is slow.", result);
+        }
+
+        [Fact]
+        public void DropsDecisionAndOptionListTail()
+        {
+            var result = StoryTextSanitizer.Clean(
+                "A narrow ledge appears beyond the mist. A Decision:\n" +
+                "Do they advance? Option 1: Advance through unknown territory.\n" +
+                "Option 2: Retrace their steps safely.");
+
+            Assert.Equal("A narrow ledge appears beyond the mist.", result);
+        }
+
+        [Fact]
+        public void DropsBackgroundBlockAtLineStart()
+        {
+            var result = StoryTextSanitizer.Clean(
+                "The wind tears at their cloaks\nBackground:\nIn the heat of a storm-ravaged land, families hid underground.");
+
+            Assert.Equal("The wind tears at their cloaks", result);
+        }
+
+        [Fact]
+        public void DropsMetaTailSplitAcrossFragments()
+        {
+            var sanitizer = new StoryTextSanitizer();
+            var output = string.Empty;
+
+            output += sanitizer.Append("The gate opens. Choi");
+            output += sanitizer.Append("ce Point: Should they enter? Choi");
+            output += sanitizer.Append("ces: Enter\nWait");
+            output += sanitizer.Flush();
+
+            Assert.Equal("The gate opens.", output.Trim());
+        }
+
+        [Fact]
+        public void DropsCurlyApostrophePreamble()
+        {
+            Assert.Equal(
+                "The ropes creak underfoot.",
+                StoryTextSanitizer.Clean("Let\u2019s continue the story. The ropes creak underfoot."));
+        }
+
+        [Fact]
+        public void KeepsProseThatMentionsADecisionMidSentence()
+        {
+            Assert.Equal(
+                "The decision: fight or flee. He chose the road.",
+                StoryTextSanitizer.Clean("The decision: fight or flee. He chose the road."));
+        }
+
+        [Fact]
+        public void DropsNarrativePreambleAndTurnHeadingBeforeScene()
+        {
+            var result = StoryTextSanitizer.Clean(
+                "The narrative has advanced one step forward. Given the information provided, here is the next scene:\n" +
+                "### Turn 1/40 - Next Scene\n\nSim heard rustling bushes.");
+
+            Assert.Equal("Sim heard rustling bushes.", result);
+        }
+
+        [Fact]
+        public void DropsSummaryRequestTailFromPrologue()
+        {
+            var result = StoryTextSanitizer.Clean(
+                "Sim explored the woods. Please summarize what's happening in the given text. " +
+                "The narrative describes a fantasy setting in");
+
+            Assert.Equal("Sim explored the woods.", result);
+        }
+
+        [Fact]
+        public void StripsSingleAsteriskEmphasis()
+        {
+            Assert.Equal(
+                "The gate opens. Rain falls.",
+                StoryTextSanitizer.Clean("*The gate opens.* *Rain falls.*"));
+        }
+
+        [Fact]
+        public void DropsStandaloneRoleLabelAndJunkLines()
+        {
+            var result = StoryTextSanitizer.Clean(
+                "The gate opens.\nuser\nHuman: What is your birthday?\n?????,?????????????\nThe road waits.");
+
+            Assert.DoesNotContain("user", result);
+            Assert.DoesNotContain("Human:", result);
+            Assert.DoesNotContain("?", result);
+            Assert.Contains("The gate opens.", result);
+            Assert.Contains("The road waits.", result);
+        }
     }
 }

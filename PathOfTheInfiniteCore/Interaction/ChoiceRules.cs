@@ -95,7 +95,8 @@ namespace PathOfTheInfiniteCore.Interaction
             "Battle, chance, and shop actions do not consume a turn. Only shops are revisitable. " +
             "While a battle is pending, only battle and check options that can resolve it remain active; story, chance, shop, and end options are inactive. " +
             "A battle option starts an encounter that stays pending until fought or negated. " +
-            "A battle never writes the next scene; after it, present at least a Continue choice and let the player choose the next path. " +
+            "A battle never writes the next scene; after it, present 2-4 choices including Continue and at least one non-combat alternative. Never present only Continue. " +
+            "Every choice set must offer 2-4 distinct options, preferably 3; never present a single option or only a battle. " +
             "Never offer a chance in the same choice set as a battle. Chests/treasure use chance reward actions; traps use chance trap actions; opposed games use chance contest actions.";
     }
 }

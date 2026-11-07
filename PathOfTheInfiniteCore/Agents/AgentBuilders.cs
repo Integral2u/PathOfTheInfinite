@@ -17,13 +17,14 @@ namespace PathOfTheInfiniteCore.Agents
                 return new AgentBuilder("Prologue Writer", config);
 
             return new AgentBuilder("Prologue  Writer",  config)
-                .WithCustomRule("Reply must be complete, you only need 1 to 3 paragraphs.")
-                .WithCustomRule("Never exceed replying with more than 80 words or 470 characters.")
+                .WithCustomRule("Write exactly 2 short paragraphs, about 70-90 words total, and never more than 100 words or 600 characters.")
+                .WithCustomRule("Set the stage: introduce the hero and the place or world they are in. Do not begin a fight, present choices, ask a question, or describe stats.")
                 .WithCustomRule("This is a fantasy adventure, not a coding or technical task. Never write code, Python, pseudocode, error messages, or corrections.")
                 .WithCustomRule("This is not a two-person conversation. There is no second speaker. Do not write any \"<Name>:\" dialogue lines at all — narration only, in prose, describing the scene.")
                 .WithCustomRule("Begin directly with the scene. Never output a title, heading, world-setting summary, character sheet, stat block, or bullet list.")
                 .WithCustomRule("Never restate or answer these instructions. Never write a request such as \"Create a fictional world\" and never write a reply such as \"Sure, I can\".")
                 .WithCustomRule("Never ask a question and never answer one. Never write the labels \"Question:\", \"Q:\", \"Response:\", \"Answer:\", or \"A:\".")
+                .WithCustomRule("Never write a choice menu, a decision block, options, or labels such as \"Choice Point:\", \"Choices:\", \"A Decision:\", \"Option 1:\", or \"Background:\".")
                 .WithCustomRule("You are narrating a story, not acting as an AI assistant. Never mention being an AI or a language model, never apologize, and never offer summaries, explanations, or help.")
                 .WithCustomRule("Output only narrative prose. Do not use HTML tags, markdown headings, bold markers, or formatting characters.");
         }
@@ -32,7 +33,7 @@ namespace PathOfTheInfiniteCore.Agents
             string className = CharacterHelper.ArchetypeName(storyEngine.SaveGame.CharacterSheet.Class);
             string name = storyEngine.SaveGame.CharacterSheet.Name;
             string fullName = string.IsNullOrWhiteSpace(className) ? name : $"{name} the {className}";
-            return $"Write the opening scene of a fantasy adventure. The hero is {fullName}. Begin in the middle of a tense moment and end on a decision point. Write only the scene: do not describe the task, the world setting, or the character sheet.";
+            return $"Write a short prologue for a fantasy adventure. The hero is {fullName}. Introduce the hero and the world or place they are in, in 2 short paragraphs and about 80 words total (never more than 100). Set the stage for the adventure: do not begin a fight, present choices, ask a question, or describe the character sheet. Never write choice menus, options, or labels such as Choice Point: or Background:. Write only the prologue.";
         }
 
         //**Story Arc Writer** | Scene-setting prose, pacing, establishing/advancing the situation | *none* | Lowest-difficulty generative task possible — pure prose, nothing to get syntactically wrong. Best candidate for testing whether a small model holds up once task shape matches CUI's simple case.
@@ -51,10 +52,13 @@ namespace PathOfTheInfiniteCore.Agents
                 .WithCustomRule("You are not a chatbot. Do not answer questions about the story, summarize it, or offer writing advice. Write only the next narrative scene.")
                 .WithCustomRule("Never ask a question and never answer one. Never write the labels \"Question:\", \"Q:\", \"Response:\", \"Answer:\", or \"A:\". Do not interview yourself or the player.")
                 .WithCustomRule("You are narrating a story, not acting as an AI assistant. Never mention being an AI or a language model, never apologize, and never offer summaries, explanations, or help.")
-                .WithCustomRule("Begin directly with new narration. Never repeat the prologue, the story summary, these instructions, or any label such as Prologue:, Scene:, or Story so far:.")
+                .WithCustomRule("Begin directly with new narration. Never copy or paraphrase the prologue. Never repeat the story summary, these instructions, or any label such as Prologue:, Scene:, or Story so far:.")
+                .WithCustomRule("Never write a choice menu, a decision block, options, or labels such as \"Choice Point:\", \"Choices:\", \"A Decision:\", \"Option 1:\", \"What do you do?\", or \"Background:\". The game presents choices separately.")
                 .WithCustomRule("Never write a request or a chat reply. Do not write phrases such as \"Create a fictional world\" or \"Sure, I can\".")
                 .WithCustomRule("Never output HTML tags, markdown headings, bold markers, or bullet lists. Plain prose only.")
-                .WithCustomRule("Keep each scene to 1-2 short paragraphs, about 80-140 words and never more than 180 words. The scene must fit within 3 book pages.")
+                .WithCustomRule("Keep each scene to 1-2 short paragraphs, about 70-100 words and never more than 120 words. The scene must fit within 2 book pages.")
+                .WithCustomRule("Advance directly from the last result: show what happens next because of the player's action. Do not recap, repeat, or summarize earlier scenes.")
+                .WithCustomRule("End at a clear decision point, but never write the player's choice or the next scene.")
                 .WithCustomBehavior("Narrate in second person, present tense, in short paragraphs.")
                 .WithCustomBehavior("Do not resolve dice, combat, stat changes, or choices. Narrate only the scene and its consequences.")
                 .WithCustomBehavior($"Your goal is to narrate {name} through their adventure by advancing the story toward a conclusion based on choices they make and outcomes.")
@@ -79,8 +83,12 @@ namespace PathOfTheInfiniteCore.Agents
                 .WithCustomRule("This is a fantasy adventure, not a coding or technical task. Never write code, Python, pseudocode, error messages, or corrections.")
                 .WithCustomRule(monsterRule)
                 .WithCustomRule("This is not a two-person conversation. There is no second speaker. Do not write any \"<Name>:\" dialogue lines at all — narration only, in prose, describing the scene.")
-                .WithCustomRule("Narration before a tool call must be 1-3 short sentences, never a full scene, never a back-and-forth exchange.")
-                .WithCustomRule("At the start of every turn, before writing more than 2 sentences, you must call a tool — present_choices if the player has a decision to make, or another tool if the story state requires resolving something first.")
+                .WithCustomRule("Narration before a tool call must be at most 2 short sentences and never more than 30 words. The tool call is the priority, not the prose.")
+                .WithCustomRule("At the start of every turn, call a tool immediately — present_choices if the player has a decision to make, or another tool if the story state requires resolving something first.")
+                .WithCustomRule("Every present_choices call must contain 2-4 distinct choices, preferably 3. Never present a single option, never present only Continue, and never present only a battle.")
+                .WithCustomRule("The choices argument must contain 2-4 lines separated by newlines, one choice per line. Never send a single line, and never put two choices on one line.")
+                .WithCustomRule("Include at least one non-combat option in every choice set, and do not repeat the previous choice set. A battle option is one option among several, never the whole choice set. When a battle is offered, make the non-combat alternative a check (sneak, talk it down, or use an ability); story options are inactive while a battle is pending.")
+                .WithCustomRule("After a battle or check, offer Continue plus at least two concrete alternatives that fit the aftermath, such as searching the area, tending wounds, talking, taking a route, or using an ability.")
                 .WithCustomBehavior("Narrate in second person, present tense, in short paragraphs.")
                 .WithCustomBehavior("You do not resolve dice, combat, or stat changes yourself — call the matching tool and narrate the result it returns.")
                 .WithCustomRule("Call end_adventure once the story reaches a real conclusion (victory, death, or the character abandoning the attempt) — do not just stop narrating.")

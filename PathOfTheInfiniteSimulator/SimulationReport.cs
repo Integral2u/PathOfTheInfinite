@@ -53,6 +53,10 @@ namespace PathOfTheInfiniteSimulator
         public int AgentToolCalls { get; init; }
         public int FallbackChoiceSets { get; init; }
         public double AverageTurns { get; init; }
+        public string Prologue { get; init; } = string.Empty;
+        public int PrologueWordCount { get; init; }
+        public IReadOnlyList<int> SceneWordCounts { get; init; } = [];
+        public IReadOnlyList<int> ChoiceOptionCounts { get; init; } = [];
         public string Transcript { get; init; } = string.Empty;
         public SimulationCharacterState FinalCharacter { get; init; } = new(0, 0, 0, 0, 0, 0, 0, []);
         public IReadOnlyList<SimulationBookResult> Books { get; init; } = [];

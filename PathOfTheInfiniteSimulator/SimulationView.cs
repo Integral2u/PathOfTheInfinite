@@ -14,6 +14,7 @@ namespace PathOfTheInfiniteSimulator
         private readonly Random _rng;
         private readonly List<SimulationBookResult> _books = [];
         private readonly StringBuilder _transcript = new();
+        private readonly List<int> _choiceOptionCounts = [];
         private int _choiceCount;
         private int _choicesThisBook;
         private int _chancesThisBook;
@@ -99,6 +100,7 @@ namespace PathOfTheInfiniteSimulator
             foreach (var option in state.Options)
                 _transcript.AppendLine($"  - {option.Label} [{option.ActionType}] enabled={option.Enabled}");
 
+            _choiceOptionCounts.Add(state.Options.Count);
             _choiceCount++;
             _choicesThisBook++;
             if (_choiceCount > _options.MaxChoices)
@@ -273,6 +275,17 @@ namespace PathOfTheInfiniteSimulator
         {
             var totalBattles = _books.Sum(book => book.Battles);
             var totalWins = _books.Sum(book => book.BattlesWon);
+            var prologue = _game.Books
+                .Select(book => book.Prologue)
+                .FirstOrDefault(text => !string.IsNullOrWhiteSpace(text))
+                ?? _game.Prologue
+                ?? string.Empty;
+            var sceneWordCounts = _game.Books
+                .SelectMany(book => book.Segments)
+                .Concat(_game.StorySegments)
+                .Where(segment => segment.Kind == "scene")
+                .Select(segment => WordCount(segment.Text))
+                .ToList();
             return new SimulationReport
             {
                 Mode = _options.IsRealModel ? "model" : "design",
@@ -295,6 +308,10 @@ namespace PathOfTheInfiniteSimulator
                 AgentTurns = Story?.AgentTurns ?? 0,
                 AgentToolCalls = Story?.AgentToolCalls ?? 0,
                 FallbackChoiceSets = Story?.FallbackChoiceSets ?? 0,
+                Prologue = prologue,
+                PrologueWordCount = WordCount(prologue),
+                SceneWordCounts = sceneWordCounts,
+                ChoiceOptionCounts = [.. _choiceOptionCounts],
                 Transcript = _transcript.ToString(),
                 AverageTurns = _books.Count == 0 ? 0 : _books.Average(book => book.Turns),
                 FinalCharacter = new SimulationCharacterState(
@@ -309,6 +326,11 @@ namespace PathOfTheInfiniteSimulator
                 Books = [.. _books]
             };
         }
+
+        private static int WordCount(string? text) =>
+            string.IsNullOrWhiteSpace(text)
+                ? 0
+                : text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
 
         private ChoiceOption? Pick(IReadOnlyList<ChoiceOption> options)
         {

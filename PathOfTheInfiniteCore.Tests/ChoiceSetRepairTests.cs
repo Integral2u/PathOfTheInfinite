@@ -113,4 +113,91 @@ public sealed class ChoiceSetRepairTests
         Assert.Contains(options, option => option.Enabled);
         Assert.Single(options.Where(option => option.Enabled));
     }
+
+    [Fact]
+    public void SingleOptionWithoutBattle_GetsContinueAndAlternatives()
+    {
+        var options = new List<ChoiceOption> { Story("a", "Continue") };
+
+        var result = ChoiceSetRepair.EnsureMinimumChoices(options, null);
+
+        Assert.Equal(3, result.Count);
+        Assert.Equal("Continue", result[0].Label);
+        Assert.All(result, option => Assert.True(option.Enabled));
+        Assert.Contains(result, option => option.Label != "Continue" && option.ActionType == ActionType.Story);
+    }
+
+    [Fact]
+    public void NoContinueWithoutBattle_InsertsContinueFirst()
+    {
+        var options = new List<ChoiceOption> { Story("a", "Search the ruins") };
+
+        var result = ChoiceSetRepair.EnsureMinimumChoices(options, null);
+
+        Assert.Equal(3, result.Count);
+        Assert.Equal("continue", result[0].Id);
+        Assert.Equal("Search the ruins", result[1].Label);
+    }
+
+    [Fact]
+    public void FullChoiceSetWithoutBattle_IsUntouched()
+    {
+        var options = new List<ChoiceOption>
+        {
+            Story("continue", "Continue"),
+            Story("a", "Search the ruins"),
+            Story("b", "Call out")
+        };
+
+        var result = ChoiceSetRepair.EnsureMinimumChoices(options, null);
+
+        Assert.Same(options, result);
+        Assert.Equal(3, result.Count);
+    }
+
+    [Fact]
+    public void PendingBattle_IsPaddedWithAvoidanceCheckNotStoryOptions()
+    {
+        var enemy = new EnemySpec("Goblin");
+        var options = new List<ChoiceOption> { Battle("fight", "Fight the goblin", enemy) };
+
+        var result = ChoiceSetRepair.EnsureMinimumChoices(options, Pending(enemy));
+
+        Assert.Same(options, result);
+        Assert.Equal(2, result.Count);
+        Assert.Contains(result, option => option.ActionType == ActionType.Check && option.Enabled);
+        Assert.DoesNotContain(result, option => option.ActionType == ActionType.Story);
+    }
+
+    [Fact]
+    public void PendingBattleWithFightAndDisabledStory_GainsAvoidanceCheck()
+    {
+        var enemy = new EnemySpec("Goblin");
+        var options = new List<ChoiceOption>
+        {
+            Battle("fight", "Fight the goblin", enemy),
+            Story("continue", "Continue") with { Enabled = false }
+        };
+
+        var result = ChoiceSetRepair.EnsureMinimumChoices(options, Pending(enemy));
+
+        Assert.Equal(2, result.Count(option => option.Enabled));
+        Assert.Contains(result, option => option.ActionType == ActionType.Check && option.Enabled);
+    }
+
+    [Fact]
+    public void PendingBattleWithFightAndCheck_IsUntouched()
+    {
+        var enemy = new EnemySpec("Goblin");
+        var options = new List<ChoiceOption>
+        {
+            Battle("fight", "Fight the goblin", enemy),
+            new("sneak", "Sneak past", new CheckAction("Stamina", 9))
+        };
+
+        var result = ChoiceSetRepair.EnsureMinimumChoices(options, Pending(enemy));
+
+        Assert.Same(options, result);
+        Assert.Equal(2, result.Count);
+    }
 }

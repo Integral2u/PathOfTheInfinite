@@ -155,6 +155,15 @@ namespace PathOfTheInfiniteCore
             var scene = await InvokeAgentAsync(GetStoryArcWriter(), null, BuildScenePrompt(), appendToStory: true, ct);
             await GameStateView.SetStoryLoadingAsync(false);
 
+            // If the sanitizer removed a derailed reply, keep the page readable
+            // instead of showing a blank page and reusing the previous scene.
+            if (string.IsNullOrWhiteSpace(scene.Text))
+            {
+                const string fallback = "The road ahead is quiet for now. The next move is yours.";
+                await GameStateView.AppendStoryAsync(fallback);
+                scene = scene with { Text = fallback };
+            }
+
             if (!string.IsNullOrWhiteSpace(scene.Text))
             {
                 _lastScene = scene.Text;
@@ -218,6 +227,7 @@ namespace PathOfTheInfiniteCore
                 .FirstOrDefault();
             options = ChoiceSetRepair.ApplyPendingBattleAvailability(options, SaveGame.PendingBattle);
             options = ChoiceSetRepair.EnsurePlayable(options, SaveGame.PendingBattle, Trace);
+            options = ChoiceSetRepair.EnsureMinimumChoices(options, SaveGame.PendingBattle, trace: Trace);
 
             return new ChoiceState { Prompt = prompt, Options = options };
         }
@@ -234,7 +244,10 @@ namespace PathOfTheInfiniteCore
                 Just resolved:
                 {result}
 
-                Present the choices that follow this outcome. Include at least Continue.
+                Present 3 choices that follow this outcome: Continue plus at least two
+                concrete alternatives that fit the aftermath (for example search the area,
+                tend wounds, talk, take a different route, or use an ability).
+                Never present only Continue, and never present a single option.
                 Do not narrate the next scene. A chance outcome is relayed to the story writer.
                 """);
             await GameStateView.SetThinkingAsync(true);
@@ -277,6 +290,7 @@ namespace PathOfTheInfiniteCore
                 .FirstOrDefault();
             options = ChoiceSetRepair.ApplyPendingBattleAvailability(options, SaveGame.PendingBattle);
             options = ChoiceSetRepair.EnsurePlayable(options, SaveGame.PendingBattle, Trace);
+            options = ChoiceSetRepair.EnsureMinimumChoices(options, SaveGame.PendingBattle, trace: Trace);
 
             SaveGame.CurrentState = InteractionState.CHOICE;
             SaveGame.ChoiceState = new ChoiceState { Prompt = promptText, Options = options };
@@ -1164,7 +1178,7 @@ namespace PathOfTheInfiniteCore
             var prologueBlock = hasScene || string.IsNullOrWhiteSpace(SaveGame.Prologue)
                 ? string.Empty
                 : $"""
-                  Opening (already shown to the player; do not repeat or summarize it):
+                  Opening (already shown to the player; context only, never copy or paraphrase its sentences):
                   {SaveGame.Prologue}
 
                   """;
@@ -1178,12 +1192,17 @@ namespace PathOfTheInfiniteCore
 
                 {EndingGuidance(false)}
 
-                Write the next scene in 1-2 short paragraphs (about 80-140 words,
-                never more than 180 words) and end at a decision point.
+                Write the next scene in 1-2 short paragraphs (about 70-100 words,
+                never more than 120 words). Start where the last result left off and
+                show what happens next because of the player's action; do not recap.
+                End at a decision point, but do not write the player's choice or the
+                scene that follows it.
                 This is a fantasy story, not a coding or technical task: never write
                 code, Python, pseudocode, error messages, or corrections.
                 Start with new narration. Do not repeat the opening, the story so far,
                 these instructions, or any heading/label. Plain prose only.
+                Never write a choice menu, options, a question to the player, or labels
+                such as Choice Point:, Choices:, A Decision:, Option 1:, or Background:.
                 """);
         }
 
@@ -1204,7 +1223,9 @@ namespace PathOfTheInfiniteCore
                 {EndingGuidance()}
 
                 Present the player's choices with present_choices. Use one choice per line: id|label|actionType|detail.
-                You may include, exclude, or add options. Action types: story, check, chance, battle, shop, end.
+                Give 2-4 distinct choices, preferably 3, that follow directly from the scene.
+                Never present a single option, never only Continue, and never only a battle.
+                Include at least one non-combat option. Action types: story, check, chance, battle, shop, end.
                 """);
         }
 
@@ -1475,7 +1496,9 @@ namespace PathOfTheInfiniteCore
 
                 StoryArcWriter = new ChatSession<StandardGeneratorBuilder<KVCacherBuilder>, KVCacherBuilder>(model.Transformer, model.Tokenizer, model.Meta, AgentBuilders.GetStoryArcWriter(options.Sampling, this, debug, OnStoryArcWriterEvent), null, null, StoryArcWriterProgress, null, null, model.Formatter, maxCacheLen: options.MaxTokens)
                 {
-                    MaxNewTokens = ClampMaxNewTokens(options.Generation.MaxNewTokens, 320),
+                    // A scene is capped at ~120 words. 200 tokens leaves headroom
+                    // for a clean sentence without allowing a four-page page.
+                    MaxNewTokens = ClampMaxNewTokens(options.Generation.MaxNewTokens, 200),
                     MaxTokens = options.MaxTokens,
                     MaxToolCallsPerTurn = options.MaxToolCallsPerTurn,
                     Temperature = options.Sampling.Temperature,
@@ -1504,7 +1527,9 @@ namespace PathOfTheInfiniteCore
 
                 PrologueWritter = new ChatSession<StandardGeneratorBuilder<KVCacherBuilder>, KVCacherBuilder>(model.Transformer, model.Tokenizer, model.Meta, AgentBuilders.GetPrologueWriter(options.Sampling, this, debug, null), null, null, PrologueWriterProgress, null, null, model.Formatter, null, false, maxCacheLen: options.MaxTokens)
                 {
-                    MaxNewTokens = options.Generation.MaxNewTokens,
+                    // The prologue must fit two pages even if the model ignores
+                    // the word budget in its instructions.
+                    MaxNewTokens = ClampMaxNewTokens(options.Generation.MaxNewTokens, 160),
                     MaxTokens = options.MaxTokens,
                     MaxToolCallsPerTurn = options.MaxToolCallsPerTurn,
                     Temperature = options.Sampling.Temperature,

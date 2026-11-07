@@ -59,6 +59,14 @@ namespace PathOfTheInfiniteCore
             "i apologize",
             "can we continue",
             "let's continue",
+            "the narrative has advanced",
+            "the narrative advances",
+            "given the information provided",
+            "given the information",
+            "therefore,",
+            "therefore ",
+            "this response",
+            "the response has",
         ];
 
         private static readonly string[] LeadingLabelPrefixes =
@@ -87,6 +95,9 @@ namespace PathOfTheInfiniteCore
             "question",
             "response",
             "answer",
+            "turn",
+            "next scene",
+            "the next scene",
         ];
 
         // Labels a model emits when it slips into a question/answer exchange
@@ -97,6 +108,44 @@ namespace PathOfTheInfiniteCore
             "question:",
             "response:",
             "answer:",
+        ];
+
+        // Small models often append their own choice menu or world notes after
+        // the prose ("Choice Point:", "A Decision:", "Option 1:", "Background:").
+        // The game presents choices with present_choices, so everything from one
+        // of these line/sentence-start markers onward is meta and is dropped.
+        private static readonly string[] MetaBlockMarkers =
+        [
+            "choice point:",
+            "choices:",
+            "choice:",
+            "a decision:",
+            "decision:",
+            "scenarios:",
+            "scenario:",
+            "option 1:",
+            "option 2:",
+            "option 3:",
+            "option 4:",
+            "option a:",
+            "option b:",
+            "what do you want to do",
+            "what do you do",
+            "what will you do",
+            "what shall they choose",
+            "what will they choose",
+            "let the story decide",
+            "please react",
+            "please choose",
+            "none so far",
+            "background:",
+            "the story so far:",
+            "story so far:",
+            "please summarize",
+            "summarize what's happening",
+            "the narrative describes",
+            "the text describes",
+            "in the given text",
         ];
 
         // Assistant-style disclaimers ("While I am an AI Assistant…"). These are
@@ -233,17 +282,27 @@ namespace PathOfTheInfiniteCore
 
                 if (StartsWithChatPreamble(trimmed))
                 {
+                    // Prefer a sentence end inside this line. A preamble line
+                    // without punctuation ("Given the information provided,
+                    // here is the next scene:") is a whole line of chatter, so
+                    // drop the line instead of swallowing the scene that follows.
                     var end = FindSentenceEnd(_pending, 0);
-                    if (end < 0)
+                    if (end >= 0 && (newline < 0 || end <= newline))
                     {
-                        if (!flush && _pending.Length < LeadingDecisionLimit) return false;
-                        _pending.Clear();
-                        _atStart = false;
-                        return false;
+                        _pending.Remove(0, end + 1);
+                        continue;
                     }
 
-                    _pending.Remove(0, end + 1);
-                    continue;
+                    if (newline >= 0)
+                    {
+                        _pending.Remove(0, newline + 1);
+                        continue;
+                    }
+
+                    if (!flush && _pending.Length < LeadingDecisionLimit) return false;
+                    _pending.Clear();
+                    _atStart = false;
+                    return false;
                 }
 
                 // A short buffer may still be the beginning of a junk marker
@@ -328,12 +387,21 @@ namespace PathOfTheInfiniteCore
         {
             if (_pending.Length == 0) return -1;
 
-            var text = _pending.ToString();
+            // Normalise typographic apostrophes so "Let’s continue" matches the
+            // ASCII preamble list. Replacing one char with one char keeps every
+            // marker index valid for the original buffer.
+            var text = NormalizeApostrophes(_pending.ToString());
             var best = -1;
 
             foreach (var marker in QuestionAnswerMarkers)
             {
-                var index = FindQaMarker(text, marker);
+                var index = FindMarker(text, marker, IsSentenceBoundary);
+                if (index >= 0 && (best < 0 || index < best)) best = index;
+            }
+
+            foreach (var marker in MetaBlockMarkers)
+            {
+                var index = FindMarker(text, marker, IsLineOrSentenceBoundary);
                 if (index >= 0 && (best < 0 || index < best)) best = index;
             }
 
@@ -346,19 +414,22 @@ namespace PathOfTheInfiniteCore
             return best;
         }
 
-        private static int FindQaMarker(string text, string marker)
+        private static int FindMarker(string text, string marker, Func<string, int, bool> boundary)
         {
             var search = 0;
             while (search < text.Length)
             {
                 var index = text.IndexOf(marker, search, StringComparison.OrdinalIgnoreCase);
                 if (index < 0) return -1;
-                if (IsSentenceBoundary(text, index)) return index;
+                if (boundary(text, index)) return index;
                 search = index + marker.Length;
             }
 
             return -1;
         }
+
+        private static string NormalizeApostrophes(string text)
+            => text.Replace('\u2018', '\'').Replace('\u2019', '\'');
 
         private static int FindMetaMarker(string text, string marker, bool flush)
         {
@@ -398,6 +469,20 @@ namespace PathOfTheInfiniteCore
         }
 
         /// <summary>
+        /// True when the marker starts a new line or a new sentence. Meta blocks
+        /// such as "Background:" usually begin a fresh line even when the line
+        /// before it does not end in punctuation.
+        /// </summary>
+        private static bool IsLineOrSentenceBoundary(string text, int index)
+        {
+            var i = index - 1;
+            while (i >= 0 && text[i] is ' ' or '\t') i--;
+            if (i < 0 || text[i] == '\n') return true;
+
+            return IsSentenceBoundary(text, index);
+        }
+
+        /// <summary>
         /// True when the marker is not embedded inside a word, which is enough
         /// for unmistakable assistant phrases such as "as an AI".
         /// </summary>
@@ -418,6 +503,9 @@ namespace PathOfTheInfiniteCore
 
             foreach (var marker in QuestionAnswerMarkers)
                 keep = Math.Max(keep, MarkerPrefixLength(text, marker, IsSentenceBoundary, allowFull: false));
+
+            foreach (var marker in MetaBlockMarkers)
+                keep = Math.Max(keep, MarkerPrefixLength(text, marker, IsLineOrSentenceBoundary, allowFull: false));
 
             // A full assistant phrase at the very end may still grow into an
             // ordinary word ("as an aid"), so keep it until the next fragment.
@@ -475,8 +563,10 @@ namespace PathOfTheInfiniteCore
             for (var i = 0; i < text.Length; i++)
             {
                 var c = text[i];
-                if (c == '`') continue;
-                if (c is '*' or '_' && i + 1 < text.Length && text[i + 1] == c)
+                // Backticks and asterisks are never part of the narration; the
+                // model uses them for code spans and *italic* emphasis.
+                if (c is '`' or '*') continue;
+                if (c == '_' && i + 1 < text.Length && text[i + 1] == '_')
                 {
                     i++;
                     continue;
@@ -487,7 +577,13 @@ namespace PathOfTheInfiniteCore
 
             var result = builder.ToString();
             result = Regex.Replace(result, @"(?m)^[ \t]*#{1,6}[ \t]+", string.Empty);
-            result = Regex.Replace(result, @"(?im)^[ \t]*(?:(?:Human|Assistant|User|System)[ \t]*:[ \t]*)+", string.Empty);
+            // A chat-role line is a whole stray turn ("Human: What is your
+            // birthday?"), not just a label, so drop the line's content too.
+            result = Regex.Replace(result, @"(?im)^[ \t]*(?:Human|Assistant|User|System)[ \t]*:[ \t]*.*$", string.Empty);
+            result = Regex.Replace(result, @"(?im)^[ \t]*(?:Human|Assistant|User|System)[ \t]*$", string.Empty);
+            result = Regex.Replace(result, @"(?im)^[ \t]*Turn[ \t]+\d+[ \t]*/[ \t]*\d+.*$", string.Empty);
+            // A line of pure punctuation is tokenizer noise or a stray rule.
+            result = Regex.Replace(result, @"(?m)^[^\p{L}\p{N}\r\n]*$", string.Empty);
             result = Regex.Replace(result, @"\[PHASE:[^\]]*\]", string.Empty);
             result = Regex.Replace(result, @"\[ENDING[^\]]*\]", string.Empty);
 
@@ -524,7 +620,7 @@ namespace PathOfTheInfiniteCore
             if (Regex.IsMatch(line, @"^Turn\s+\d+\s*/\s*\d+", RegexOptions.IgnoreCase)) return true;
 
             var plain = Regex.Replace(line, "<[^>]*>", " ");
-            var normalized = plain.Trim().Trim('#', '*', '_', ' ').Trim();
+            var normalized = NormalizeApostrophes(plain.Trim().Trim('#', '*', '_', ' ').Trim());
             if (normalized.Length == 0) return false;
 
             var wasHeading = line.TrimStart().StartsWith('#');
@@ -552,7 +648,7 @@ namespace PathOfTheInfiniteCore
         private static bool StartsWithChatPreamble(string line)
         {
             var plain = Regex.Replace(line, "<[^>]*>", " ");
-            var normalized = plain.TrimStart('*', '_', '#', ' ').Trim();
+            var normalized = NormalizeApostrophes(plain.TrimStart('*', '_', '#', ' ').Trim());
             foreach (var prefix in ChatPreamblePrefixes)
                 if (normalized.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                     return true;
@@ -562,7 +658,7 @@ namespace PathOfTheInfiniteCore
 
         private static bool IsPrefixOfJunk(string text)
         {
-            var normalized = text.TrimStart('*', '_', '#', ' ').Trim();
+            var normalized = NormalizeApostrophes(text.TrimStart('*', '_', '#', ' ').Trim());
             if (normalized.Length == 0) return true;
 
             foreach (var prefix in ChatPreamblePrefixes)
