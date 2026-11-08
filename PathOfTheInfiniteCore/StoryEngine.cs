@@ -38,14 +38,53 @@ namespace PathOfTheInfiniteCore
         public int AgentTurns { get; private set; }
         public int AgentToolCalls { get; private set; }
         public int FallbackChoiceSets { get; private set; }
+
+        /// <summary>
+        /// Option counts exactly as the Dungeon Master returned them, before any
+        /// filtering or repair. <see cref="FallbackChoiceSets"/> and the view's
+        /// option counts are both post-repair, so they cannot show a model that
+        /// keeps returning a single option. This can.
+        /// </summary>
+        public List<int> RawChoiceOptionCounts { get; } = [];
+
+        /// <summary>Choice requests made of the Dungeon Master.</summary>
+        public int RawChoiceSets { get; private set; }
+
+        /// <summary>Choice requests where no tool call was parsed at all.</summary>
+        public int ChoiceSetsWithoutToolCall { get; private set; }
+
+        /// <summary>Choice requests that yielded no usable <c>present_choices</c> options.</summary>
+        public int ChoiceSetsWithoutChoices { get; private set; }
+
+        /// <summary>Short choice sets that triggered a targeted prompt retry.</summary>
+        public int PromptedChoiceRetries { get; private set; }
+
+        /// <summary>Prompt retries that produced a usable 2+ option set.</summary>
+        public int PromptedChoiceSuccesses { get; private set; }
+
         public Action<string>? Trace { get; set; }
         public bool SkipWarmup { get; set; }
 
         private static readonly Func<string, JsonObject, CancellationToken, Task<ToolRequestResult>> ReturnToCaller =
             static (_, _, _) => Task.FromResult(ToolRequestResult.ReturnToCaller());
 
+        /// <summary>
+        /// Appended to the normal choice prompt on a retry. It names the tool so
+        /// the model fixes the one thing it got wrong, asks for short labels
+        /// rather than narration, and describes the line shape without quoting a
+        /// filled-in example: a small model copies an example's labels verbatim
+        /// instead of writing choices for the scene.
+        /// </summary>
+        private const string ChoiceRetryInstruction = """
+
+            Call present_choices once with exactly 3 short action labels of 2-6 words each.
+            One choice per line: id|label|actionType|detail.
+            Include at least one non-combat option. Action types: story, check, chance, battle, shop.
+            """;
+
         private sealed record StoryInput(ChoiceOption? Choice, string? Prompt, string? CompleteOutcome = null);
         private sealed record AgentTurn(string Text, JsonObject? ToolCall);
+        private sealed record ChoiceReply(List<ChoiceOption> Options, string Prompt);
 
         private StoryArcWriterTools storyArcWriterTools;
         public StoryArcWriterTools StoryArcWriterTools => storyArcWriterTools ??= new StoryArcWriterTools(this, GameEngine.DesignMode, OnStoryArcWriterEvent);
@@ -195,13 +234,14 @@ namespace PathOfTheInfiniteCore
         private async Task<ChoiceState> GetChoicesAsync(string scene, CancellationToken ct)
         {
             var session = GetDungeonMaster(false);
-            var baseSnapshot = _dungeonMasterBase ??= CreateBase(session);
+            var baseSnapshot = _dungeonMasterBase ??= await CreateBaseAsync(session);
             // The Dungeon Master answers with a tool call; any prose it emits is
             // chat preamble or tool-recovery text, never story. Keep it off the
             // book page so a failed tool call cannot leak "I couldn't complete
             // that request" into the narration.
-            var turn = await InvokeAgentAsync(session, baseSnapshot, BuildChoosePrompt(scene), appendToStory: false, ct);
-            var options = ReadChoiceOptions(turn.ToolCall, "present_choices");
+            var reply = await RequestChoicesAsync(
+                session, baseSnapshot, BuildChoosePrompt(scene), "What do you do?", ct);
+            var options = reply.Options;
             options = options
                 .Where(option => ChoiceRules.For(option.ActionType).Consume != ConsumeScope.Book
                     || !SaveGame.UsedOneShotChoices.Contains(option.Id))
@@ -214,10 +254,7 @@ namespace PathOfTheInfiniteCore
                 options = [new ChoiceOption("continue", "Continue", new StoryAction())];
             }
 
-            var prompt = turn.ToolCall?["arguments"] is JsonObject args
-                ? ReadString(args, "prompt") ?? "What do you do?"
-                : "What do you do?";
-            prompt = StoryTextSanitizer.Clean(prompt);
+            var prompt = StoryTextSanitizer.Clean(reply.Prompt);
             if (string.IsNullOrWhiteSpace(prompt)) prompt = "What do you do?";
 
             SaveGame.PendingBattle = options
@@ -236,7 +273,7 @@ namespace PathOfTheInfiniteCore
         {
             SaveGame.CurrentState = InteractionState.GENERATING;
             var session = GetDungeonMaster(false);
-            var baseSnapshot = _dungeonMasterBase ??= CreateBase(session);
+            var baseSnapshot = _dungeonMasterBase ??= await CreateBaseAsync(session);
             var prompt = Phase("AFTER", $"""
                 Scene:
                 {_lastScene}
@@ -248,19 +285,21 @@ namespace PathOfTheInfiniteCore
                 concrete alternatives that fit the aftermath (for example search the area,
                 tend wounds, talk, take a different route, or use an ability).
                 Never present only Continue, and never present a single option.
+                Call present_choices and nothing else: do not call begin_combat,
+                start_chance, relay_summary, or end_adventure on this turn.
                 Do not narrate the next scene. A chance outcome is relayed to the story writer.
                 """);
             await GameStateView.SetThinkingAsync(true);
-            AgentTurn turn;
+            ChoiceReply reply;
             try
             {
-                turn = await InvokeAgentAsync(session, baseSnapshot, prompt, appendToStory: false, ct);
+                reply = await RequestChoicesAsync(session, baseSnapshot, prompt, "What now?", ct);
             }
             finally
             {
                 await GameStateView.SetThinkingAsync(false);
             }
-            var options = ReadChoiceOptions(turn.ToolCall, "present_choices");
+            var options = reply.Options;
             options = options
                 .Where(option => ChoiceRules.For(option.ActionType).Consume != ConsumeScope.Book
                     || !SaveGame.UsedOneShotChoices.Contains(option.Id))
@@ -277,10 +316,7 @@ namespace PathOfTheInfiniteCore
             {
                 options.Insert(0, new ChoiceOption("continue", "Continue", new StoryAction()));
             }
-            var promptText = turn.ToolCall?["arguments"] is JsonObject args
-                ? ReadString(args, "prompt") ?? "What now?"
-                : "What now?";
-            promptText = StoryTextSanitizer.Clean(promptText);
+            var promptText = StoryTextSanitizer.Clean(reply.Prompt);
             if (string.IsNullOrWhiteSpace(promptText)) promptText = "What now?";
 
             SaveGame.PendingBattle = options
@@ -592,7 +628,7 @@ namespace PathOfTheInfiniteCore
                 """);
             var turn = await InvokeAgentAsync(
                 GetBattleNarrator(false),
-                _battleNarratorBase ??= CreateBase(GetBattleNarrator(false)),
+                _battleNarratorBase ??= await CreateBaseAsync(GetBattleNarrator(false)),
                 prompt,
                 appendToStory: false,
                 ct);
@@ -1025,7 +1061,7 @@ namespace PathOfTheInfiniteCore
         {
             SaveGame.CurrentState = InteractionState.GENERATING;
             var session = GetDungeonMaster(false);
-            var baseSnapshot = _dungeonMasterBase ??= CreateBase(session);
+            var baseSnapshot = _dungeonMasterBase ??= await CreateBaseAsync(session);
 
             for (var i = 0; i < 4; i++)
             {
@@ -1226,6 +1262,9 @@ namespace PathOfTheInfiniteCore
                 Give 2-4 distinct choices, preferably 3, that follow directly from the scene.
                 Never present a single option, never only Continue, and never only a battle.
                 Include at least one non-combat option. Action types: story, check, chance, battle, shop, end.
+                On this turn call present_choices and nothing else: do not call begin_combat,
+                start_chance, relay_summary, or end_adventure. A battle belongs in the choices,
+                as one option among several.
                 """);
         }
 
@@ -1338,24 +1377,50 @@ namespace PathOfTheInfiniteCore
             return null;
         }
 
-        private async Task<AgentTurn> InvokeAgentAsync(IChatSession session, ChatSessionSnapshot? baseSnapshot, string prompt, bool appendToStory, CancellationToken ct)
+        private async Task<AgentTurn> InvokeAgentAsync(IChatSession session, ChatSessionSnapshot? baseSnapshot, string prompt, bool appendToStory, CancellationToken ct, bool raw = false)
         {
             var started = DateTime.UtcNow;
             Trace?.Invoke($"Agent turn start ({prompt.Length} chars)");
             if (baseSnapshot is not null)
             {
                 session.LoadSnapshot(baseSnapshot);
+                var warmupStarted = DateTime.UtcNow;
                 await session.WarmupPrefillAsync();
+                // A cache hit restores the warmed snapshot in milliseconds. A
+                // cache miss re-prefills the whole system prompt, which on CPU is
+                // tens of seconds — the difference between a usable test loop and
+                // a 25-minute run.
+                Trace?.Invoke($"Warmup prefill {DateTime.UtcNow - warmupStarted:g}");
             }
 
             var text = new StringBuilder();
             JsonObject? toolCall = null;
             var sanitizer = new StoryTextSanitizer();
+            // The session-level TokensPerSecond/TimeToFirstToken properties are
+            // only assigned by the StartChatAsync(response) wrapper. PIF consumes
+            // GetResponseStreamAsync directly, so those stay null and the trace
+            // prints blanks. The stats travel on each stream entry instead.
+            float? tokensPerSecond = null;
+            float? timeToFirstToken = null;
+            var generatedTokens = 0;
 
             await foreach (var entry in session.GetResponseStreamAsync(prompt, null, ct))
             {
+                if (entry.TokensPerSecond is { } entryRate) tokensPerSecond = entryRate;
+                if (entry.TimeToFirstToken is { } entryTtft) timeToFirstToken = entryTtft;
+
                 if (entry.Status == ChatStatus.Responding && entry.Token is { Length: > 0 } token)
                 {
+                    generatedTokens++;
+                    // A choice retry may answer in JSON text, and the prose
+                    // sanitizer can rewrite JSON into something unparsable. Raw
+                    // mode is only used for that retry, never for story text.
+                    if (raw)
+                    {
+                        text.Append(token);
+                        continue;
+                    }
+
                     var clean = sanitizer.Append(token);
                     if (clean.Length == 0) continue;
 
@@ -1372,11 +1437,14 @@ namespace PathOfTheInfiniteCore
                 }
             }
 
-            var tail = sanitizer.Flush();
-            if (tail.Length > 0)
+            if (!raw)
             {
-                text.Append(tail);
-                if (appendToStory) await GameStateView.AppendStoryAsync(tail);
+                var tail = sanitizer.Flush();
+                if (tail.Length > 0)
+                {
+                    text.Append(tail);
+                    if (appendToStory) await GameStateView.AppendStoryAsync(tail);
+                }
             }
 
             AgentTurns++;
@@ -1384,13 +1452,222 @@ namespace PathOfTheInfiniteCore
                 AgentToolCalls++;
 
             var toolName = toolCall?["tool"]?.GetValue<string>() ?? "none";
-            Trace?.Invoke($"Agent turn done ({DateTime.UtcNow - started:g}, tool={toolName}, text={text.Length} chars)");
+            var elapsed = DateTime.UtcNow - started;
+            Trace?.Invoke($"Agent turn done ({elapsed:g}, tool={toolName}, text={text.Length} chars)");
+            // Context length is what makes decode slow on CPU: attention cost per
+            // token grows with the prompt. Prefill token count shows the real
+            // context the turn ran against.
+            Trace?.Invoke(
+                $"Turn stats: prefill {session.LastPrefillTokenCount} tok, " +
+                $"{generatedTokens} generated in {elapsed.TotalSeconds:F1}s, " +
+                $"{tokensPerSecond?.ToString("F1") ?? "?"} tok/s, " +
+                $"ttft {timeToFirstToken?.ToString("F2") ?? "?"}s");
             return new AgentTurn(text.ToString().Trim(), toolCall);
         }
 
-        private static ChatSessionSnapshot CreateBase(IChatSession session)
+        /// <summary>
+        /// Records what the Dungeon Master returned before repair rewrites it.
+        /// Repair guarantees the player always sees a usable set, which means the
+        /// post-repair metrics cannot tell a compliant model from one that always
+        /// needs rescuing. Call this immediately after parsing the tool call.
+        /// </summary>
+        private void RecordRawChoiceSet(JsonObject? toolCall, List<ChoiceOption> options)
+        {
+            RawChoiceSets++;
+            RawChoiceOptionCounts.Add(options.Count);
+            if (toolCall is null) ChoiceSetsWithoutToolCall++;
+            if (options.Count == 0) ChoiceSetsWithoutChoices++;
+            Trace?.Invoke(
+                $"Raw choice set: {(toolCall is null ? "no tool call" : "tool call")}, " +
+                $"{options.Count} option(s)");
+        }
+
+        /// <summary>
+        /// Asks the Dungeon Master for a choice set and, when it returns fewer
+        /// than two usable options, retries once with a correction instruction.
+        /// Some small instruct models understand the request and still answer in
+        /// prose or call the wrong tool; the retry cost is only paid when the
+        /// first attempt actually fails. Repair still guarantees a playable set
+        /// when even the retry cannot produce one.
+        /// </summary>
+        private async Task<ChoiceReply> RequestChoicesAsync(
+            IChatSession session,
+            ChatSessionSnapshot baseSnapshot,
+            string prompt,
+            string defaultPrompt,
+            CancellationToken ct)
+        {
+            var turn = await InvokeAgentAsync(session, baseSnapshot, prompt, appendToStory: false, ct);
+            var options = ReadChoiceOptions(turn.ToolCall, "present_choices");
+            RecordRawChoiceSet(turn.ToolCall, options);
+
+            var promptText = turn.ToolCall?["arguments"] is JsonObject args
+                ? ReadString(args, "prompt")
+                : null;
+            if (string.IsNullOrWhiteSpace(promptText)) promptText = defaultPrompt;
+
+            if (options.Count >= 2)
+                return new ChoiceReply(options, promptText);
+
+            // One cheap retry, in the model's own terms. A model that called the
+            // wrong tool is told which call to make; a model that answered in
+            // prose is told the choice line shape. Both reuse the cached prefill.
+            var wrongTool = turn.ToolCall?["tool"]?.GetValue<string>();
+            var retryInstruction = string.IsNullOrWhiteSpace(wrongTool) || wrongTool == "present_choices"
+                ? ChoiceRetryInstruction
+                : WrongToolChoiceInstruction(wrongTool);
+
+            PromptedChoiceRetries++;
+            Trace?.Invoke(string.IsNullOrWhiteSpace(wrongTool) || wrongTool == "present_choices"
+                ? $"Choice set had {options.Count} option(s); retrying with a targeted instruction"
+                : $"Choice set used {wrongTool} instead of present_choices; retrying with a targeted instruction");
+            var prompted = await TryRetryChoicesAsync(session, baseSnapshot, prompt, retryInstruction, ct);
+            if (prompted is not null)
+            {
+                PromptedChoiceSuccesses++;
+                Trace?.Invoke($"Prompted retry produced {prompted.Options.Count} option(s)");
+                return new ChoiceReply(prompted.Options, PreferPrompt(prompted, promptText));
+            }
+
+            return new ChoiceReply(options, promptText);
+        }
+
+        /// <summary>
+        /// Regenerates a choice set after the model returned fewer than two
+        /// options. The retry is a plain prompt-level correction: it is parsed
+        /// from either a tool call or, for a model that answers in JSON text,
+        /// from the text itself. A cancelled retry degrades to the repair path
+        /// and never breaks the turn.
+        /// </summary>
+        private async Task<ChoiceReply?> TryRetryChoicesAsync(
+            IChatSession session,
+            ChatSessionSnapshot baseSnapshot,
+            string prompt,
+            string retryInstruction,
+            CancellationToken ct)
+        {
+            const string label = "Prompted retry";
+            try
+            {
+                // The instruction cannot change the warmed system prompt, so the
+                // retry still reuses the cached prefill.
+                var retryPrompt = prompt + "\n\n" + retryInstruction;
+                var turn = await InvokeAgentAsync(
+                    session, baseSnapshot, retryPrompt, appendToStory: false, ct, raw: true);
+
+                // A model that does call the tool on the retry is already done.
+                var toolOptions = ReadChoiceOptions(turn.ToolCall, "present_choices");
+                if (toolOptions.Count >= 2)
+                {
+                    var toolPrompt = turn.ToolCall?["arguments"] is JsonObject args
+                        ? ReadString(args, "prompt")
+                        : null;
+                    return new ChoiceReply(toolOptions, toolPrompt ?? string.Empty);
+                }
+
+                var reply = ParseChoiceJson(turn.Text);
+                if (reply is null || reply.Options.Count < 2)
+                {
+                    Trace?.Invoke(reply is null
+                        ? $"{label} produced no parsable choice set: {Preview(turn.Text)}"
+                        : $"{label} produced only {reply.Options.Count} option(s): {Preview(turn.Text)}");
+                    return null;
+                }
+                return reply;
+            }
+            catch (Exception ex)
+            {
+                // A cancelled retry must degrade to the old repair path, never
+                // break the turn.
+                Trace?.Invoke($"{label} failed: {ex.GetType().Name}: {ex.Message}");
+                return null;
+            }
+        }
+
+        private static string PreferPrompt(ChoiceReply reply, string fallback)
+            => string.IsNullOrWhiteSpace(reply.Prompt) ? fallback : reply.Prompt;
+
+        /// <summary>
+        /// Retry instruction for a tool-capable model that called the wrong tool
+        /// on a choice turn. Naming the tool it actually used makes the
+        /// correction concrete, which small models follow far better than a
+        /// generic "reply with JSON" request.
+        /// </summary>
+        private static string WrongToolChoiceInstruction(string toolName)
+        {
+            // The name comes from the model's own output, so keep it to a plain
+            // label before interpolating it into the instruction.
+            var safe = new string([.. toolName.Where(c => !char.IsControl(c) && c != '"')]);
+            if (safe.Length > 40) safe = safe[..40];
+            if (string.IsNullOrWhiteSpace(safe)) safe = "another tool";
+
+            return $"""
+
+            You called {safe}. Do not resolve the action now.
+            Call present_choices instead, with 2-4 distinct options, one per line:
+            id|label|actionType|detail
+            Include at least one non-combat option. Action types: story, check, chance, battle, shop.
+            """;
+        }
+
+        private static string Preview(string text)
+        {
+            var flat = text.Trim().Replace('\r', ' ').Replace('\n', ' ');
+            return flat.Length > 240 ? flat[..240] + "..." : flat;
+        }
+
+
+        private static ChoiceReply? ParseChoiceJson(string text)
+        {
+            var trimmed = text.Trim();
+            var start = trimmed.IndexOf('{');
+            var end = trimmed.LastIndexOf('}');
+            if (start < 0 || end <= start) return null;
+
+            JsonObject? args;
+            try
+            {
+                args = JsonNode.Parse(trimmed[start..(end + 1)]) as JsonObject;
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return null;
+            }
+            if (args is null) return null;
+
+            var parsed = ChoiceOptionParser.ParseArguments(args);
+            var options = parsed.Options
+                .Where(option => option.ActionType != ActionType.End && !IsAbandonOption(option))
+                .ToList();
+            if (options.Count == 0) return null;
+
+            return new ChoiceReply(options, ReadString(args, "prompt") ?? string.Empty);
+        }
+
+        /// <summary>
+        /// Builds the base snapshot that every turn restores from. A snapshot taken
+        /// before the generator has prefilled carries no KV cache, and a turn that
+        /// restores one re-prefills the entire system prompt from scratch — on CPU
+        /// that is by far the largest part of a turn. Warm once here so the snapshot
+        /// carries the cache, but skip the warm when the session already has one
+        /// (the live app warms during model build).
+        /// </summary>
+        private async Task<ChatSessionSnapshot> CreateBaseAsync(IChatSession session)
         {
             session.InitializeChat();
+            var snapshot = session.GetSnapshot();
+            if (snapshot.KVCache is not null)
+                return snapshot;
+
+            await session.WarmupPrefillAsync();
+            if (Trace is not null)
+            {
+                // The fixed system prompt is paid on every decode token, not
+                // just at prefill: attention cost grows with context length.
+                var baseTokens = session.Tokenizer
+                    .Encode(session.GetFormattedPrompt(), addBos: false, addEos: false).Length;
+                Trace($"Base prompt: {baseTokens} tokens");
+            }
             return session.GetSnapshot();
         }
 

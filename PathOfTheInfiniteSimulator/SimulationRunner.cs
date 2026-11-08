@@ -120,6 +120,8 @@ namespace PathOfTheInfiniteSimulator
             Console.WriteLine($"Books: {report.CompletedBooks}/{report.TargetBooks} | success {report.Books.Count(book => book.Success)} ({successRate:F0}%) | failures {report.TotalFailures} | deaths {report.TotalDeaths}");
             Console.WriteLine($"Turns avg: {report.AverageTurns:F1} | choices: {report.TotalChoices} | battles: {report.TotalBattles} ({report.TotalBattlesWon} won) | health alerts: {report.HealthAlerts}");
             Console.WriteLine($"Agent turns: {report.AgentTurns} | tool calls: {report.AgentToolCalls} | fallback choice sets: {report.FallbackChoiceSets} | recovery: {report.ToolRecovery}");
+            Console.WriteLine($"Raw choice sets: {report.RawChoiceSets} | under 2 options: {report.RawSingleOptionSets} | no options: {report.RawEmptyChoiceSets} | no tool call: {report.ChoiceSetsWithoutToolCall}");
+            Console.WriteLine($"Prompted-choice retries: {report.PromptedChoiceRetries} | recovered: {report.PromptedChoiceSuccesses}");
             Console.WriteLine($"Elapsed: {report.ElapsedSeconds:F1}s");
             if (!report.Completed)
                 Console.WriteLine($"Incomplete: {report.AbortReason}");

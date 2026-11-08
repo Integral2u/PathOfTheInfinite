@@ -56,7 +56,19 @@ namespace PathOfTheInfiniteSimulator
         public string Prologue { get; init; } = string.Empty;
         public int PrologueWordCount { get; init; }
         public IReadOnlyList<int> SceneWordCounts { get; init; } = [];
+
+        /// <summary>Option counts as the Dungeon Master returned them, before repair.</summary>
+        public IReadOnlyList<int> RawChoiceOptionCounts { get; init; } = [];
+
+        /// <summary>Option counts the player actually saw, after repair.</summary>
         public IReadOnlyList<int> ChoiceOptionCounts { get; init; } = [];
+
+        public int RawChoiceSets { get; init; }
+        public int RawSingleOptionSets { get; init; }
+        public int RawEmptyChoiceSets { get; init; }
+        public int ChoiceSetsWithoutToolCall { get; init; }
+        public int PromptedChoiceRetries { get; init; }
+        public int PromptedChoiceSuccesses { get; init; }
         public string Transcript { get; init; } = string.Empty;
         public SimulationCharacterState FinalCharacter { get; init; } = new(0, 0, 0, 0, 0, 0, 0, []);
         public IReadOnlyList<SimulationBookResult> Books { get; init; } = [];
