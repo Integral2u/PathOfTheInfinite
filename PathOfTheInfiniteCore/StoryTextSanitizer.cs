@@ -160,6 +160,12 @@ namespace PathOfTheInfiniteCore
             "i'm an ai",
             "i am a language model",
             "i'm a language model",
+            // A small model sometimes interviews itself about being an AI, with
+            // the apostrophe and punctuation lost ("Youre an AI right"). Every
+            // such turn is meta chatter, never story.
+            "youre an ai",
+            "you're an ai",
+            "are you an ai",
         ];
 
         private readonly StringBuilder _pending = new();
@@ -550,6 +556,19 @@ namespace PathOfTheInfiniteCore
                 && (_pending[^1] == '*' || _pending[^1] == '_'))
                 keep = Math.Max(keep, 2);
 
+            // Keep a partial phase tag ("[PHA", "[PHASES") until it is complete,
+            // so it is removed as one tag instead of leaking its prefix.
+            const string phaseTag = "[PHASE";
+            for (var length = Math.Min(phaseTag.Length - 1, _pending.Length); length >= 1; length--)
+            {
+                var tail = _pending.ToString(_pending.Length - length, length);
+                if (tail.Equals(phaseTag[..length], StringComparison.OrdinalIgnoreCase))
+                {
+                    keep = Math.Max(keep, length);
+                    break;
+                }
+            }
+
             return keep;
         }
 
@@ -584,7 +603,9 @@ namespace PathOfTheInfiniteCore
             result = Regex.Replace(result, @"(?im)^[ \t]*Turn[ \t]+\d+[ \t]*/[ \t]*\d+.*$", string.Empty);
             // A line of pure punctuation is tokenizer noise or a stray rule.
             result = Regex.Replace(result, @"(?m)^[^\p{L}\p{N}\r\n]*$", string.Empty);
-            result = Regex.Replace(result, @"\[PHASE:[^\]]*\]", string.Empty);
+            // A prompt echo may lose its colon and bracket ("[PHASESCENE"), so
+            // the tag is bounded by the line rather than by "]".
+            result = Regex.Replace(result, @"\[PHASE[^\]\r\n]{0,40}\]?", string.Empty);
             result = Regex.Replace(result, @"\[ENDING[^\]]*\]", string.Empty);
 
             result = result

@@ -196,6 +196,40 @@ namespace PathOfTheInfiniteCore.Tests
         }
 
         [Fact]
+        public void DropsMangledAiSelfQuestionTail()
+        {
+            // A small model loses the apostrophe when it interviews itself about
+            // being an AI; the whole tail is still meta chatter.
+            Assert.Equal(
+                "He chooses to reveal the truth.",
+                StoryTextSanitizer.Clean(
+                    "He chooses to reveal the truth. Youre an AI right"));
+        }
+
+        [Fact]
+        public void StripsMangledPhaseEcho()
+        {
+            // The model echoes the prompt's "[PHASE:SCENE]" header with the
+            // colon and bracket lost; the scene prose after it is still good.
+            Assert.Equal(
+                "The city's shadows deepened.",
+                StoryTextSanitizer.Clean(
+                    "[PHASESCENE\nThe city's shadows deepened."));
+        }
+
+        [Fact]
+        public void HoldsSplitPhaseEchoUntilComplete()
+        {
+            var sanitizer = new StoryTextSanitizer();
+
+            var first = sanitizer.Append("The gate opens.\n[PHA");
+            var second = sanitizer.Append("SESCENE\nThe road bends north.");
+            var tail = sanitizer.Flush();
+
+            Assert.Equal("The gate opens.\n\nThe road bends north.", (first + second + tail).Trim());
+        }
+
+        [Fact]
         public void KeepsOrdinaryProseThatResemblesMarkers()
         {
             Assert.Equal(
