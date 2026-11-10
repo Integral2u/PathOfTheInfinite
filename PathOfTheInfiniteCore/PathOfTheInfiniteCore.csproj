@@ -8,17 +8,23 @@
 
   <ItemGroup>
     <!--
-      Local SharpMind source references. Uncomment these (and remove the
-      PackageReference entries below) when debugging SharpMind changes locally.
+      Local SharpMind source references, for debugging SharpMind changes in
+      this repo. To go back to the published packages, comment these out and
+      uncomment the PackageReference block below. Whichever set is active must
+      also be reflected in "Path of the Infinite.slnx": Visual Studio reports
+      "Unable to find project information" for a referenced project that is
+      not part of the loaded solution.
+    -->
     <ProjectReference Include="..\..\SharpMind\SharpMind.Core\SharpMind.Core.csproj" />
     <ProjectReference Include="..\..\SharpMind\SharpMind.Inference\SharpMind.Inference.csproj" />
     <ProjectReference Include="..\..\SharpMind\SharpMind.Model\SharpMind.Model.csproj" />
     <ProjectReference Include="..\..\SharpMind\SharpMind.Tokenization\SharpMind.Tokenization.csproj" />
-    -->
+    <!--
     <PackageReference Include="SharpMind.Core" Version="1.0.9" />
     <PackageReference Include="SharpMind.Inference" Version="1.0.9" />
     <PackageReference Include="SharpMind.Model" Version="1.0.9" />
     <PackageReference Include="SharpMind.Tokenization" Version="1.0.9" />
+    -->
   </ItemGroup>
 
 </Project>
