@@ -100,6 +100,10 @@ namespace PathOfTheInfiniteCore
             "the next scene",
         ];
 
+        // Chat-template role labels. A line that starts with one is a stray
+        // turn, not story prose.
+        private static readonly string[] ChatRoleNames = ["Human", "Assistant", "User", "System"];
+
         // Labels a model emits when it slips into a question/answer exchange
         // with itself or the player. Once one appears mid-response, the rest of
         // the reply is meta chatter rather than story, so it is dropped.
@@ -556,15 +560,48 @@ namespace PathOfTheInfiniteCore
                 && (_pending[^1] == '*' || _pending[^1] == '_'))
                 keep = Math.Max(keep, 2);
 
-            // Keep a partial phase tag ("[PHA", "[PHASES") until it is complete,
-            // so it is removed as one tag instead of leaking its prefix.
-            const string phaseTag = "[PHASE";
-            for (var length = Math.Min(phaseTag.Length - 1, _pending.Length); length >= 1; length--)
+            // Keep an incomplete phase/ending tag ("[PH", "[PHASE:SC") until
+            // its closing bracket or a newline arrives. The tag can be split at
+            // any character, so holding only a short suffix used to emit
+            // "[PHASE" and let ":SCENE]" leak onto the page.
+            var pendingText = _pending.ToString();
+            var lastOpen = pendingText.LastIndexOf('[');
+            if (lastOpen >= 0)
             {
-                var tail = _pending.ToString(_pending.Length - length, length);
-                if (tail.Equals(phaseTag[..length], StringComparison.OrdinalIgnoreCase))
+                var tail = pendingText[lastOpen..];
+                var couldBeTag = tail.Length < 6
+                    ? "[PHASE".StartsWith(tail, StringComparison.OrdinalIgnoreCase)
+                      || "[ENDING".StartsWith(tail, StringComparison.OrdinalIgnoreCase)
+                    : tail.StartsWith("[PHASE", StringComparison.OrdinalIgnoreCase)
+                      || tail.StartsWith("[ENDING", StringComparison.OrdinalIgnoreCase);
+
+                if (couldBeTag && !tail.Contains(']') && !tail.Contains('\n'))
+                    keep = Math.Max(keep, tail.Length);
+            }
+
+            // Hold an incomplete chat-role line ("Human", "Human:", "Human: ...")
+            // until its newline arrives, so the whole line is removed as one.
+            // Without this, a split "Human" line dropped the name but leaked
+            // the colon and space from the next fragment.
+            var lineStart = pendingText.LastIndexOf('\n') + 1;
+            var line = pendingText[lineStart..];
+            foreach (var role in ChatRoleNames)
+            {
+                if (line.Length == 0) break;
+
+                if (role.StartsWith(line, StringComparison.OrdinalIgnoreCase))
                 {
-                    keep = Math.Max(keep, length);
+                    keep = Math.Max(keep, line.Length);
+                    break;
+                }
+
+                if (!line.StartsWith(role, StringComparison.OrdinalIgnoreCase)) continue;
+
+                var rest = line[role.Length..];
+                var colon = rest.IndexOf(':');
+                if (colon >= 0 && rest[..colon].All(c => c is ' ' or '\t'))
+                {
+                    keep = Math.Max(keep, line.Length);
                     break;
                 }
             }
@@ -601,8 +638,12 @@ namespace PathOfTheInfiniteCore
             result = Regex.Replace(result, @"(?im)^[ \t]*(?:Human|Assistant|User|System)[ \t]*:[ \t]*.*$", string.Empty);
             result = Regex.Replace(result, @"(?im)^[ \t]*(?:Human|Assistant|User|System)[ \t]*$", string.Empty);
             result = Regex.Replace(result, @"(?im)^[ \t]*Turn[ \t]+\d+[ \t]*/[ \t]*\d+.*$", string.Empty);
-            // A line of pure punctuation is tokenizer noise or a stray rule.
-            result = Regex.Replace(result, @"(?m)^[^\p{L}\p{N}\r\n]*$", string.Empty);
+            // A whole line of pure punctuation ("---", "***") is tokenizer
+            // noise or a stray rule. It must be a complete line: the sanitizer
+            // runs on streamed fragments, which are often a lone comma, period,
+            // or space. Deleting those used to eat the punctuation and the
+            // space that separated two words ("at the" became "atthe").
+            result = Regex.Replace(result, @"(?m)^[^\p{L}\p{N}\r\n]{3,}\r?\n", string.Empty);
             // A prompt echo may lose its colon and bracket ("[PHASESCENE"), so
             // the tag is bounded by the line rather than by "]".
             result = Regex.Replace(result, @"\[PHASE[^\]\r\n]{0,40}\]?", string.Empty);

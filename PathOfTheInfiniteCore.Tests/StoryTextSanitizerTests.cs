@@ -230,6 +230,45 @@ namespace PathOfTheInfiniteCore.Tests
         }
 
         [Fact]
+        public void HoldsPhaseEchoSplitAtEveryCharacter()
+        {
+            var sanitizer = new StoryTextSanitizer();
+            var output = string.Empty;
+
+            foreach (var fragment in new[]
+            {
+                "The gate opens.\n[PH", "ASE", ":", "SC", "ENE", "]\nThe road bends north."
+            })
+            {
+                output += sanitizer.Append(fragment);
+            }
+
+            output += sanitizer.Flush();
+
+            Assert.Equal("The gate opens.\n\nThe road bends north.", output.Trim());
+        }
+
+        [Fact]
+        public void DropsRoleLabelSplitAcrossFragments()
+        {
+            var sanitizer = new StoryTextSanitizer();
+            var output = string.Empty;
+
+            foreach (var fragment in new[]
+            {
+                "The gate opens.\nHu", "man", ":", " ", "[PH", "ASE", ":", "SC", "ENE",
+                "]\nThe road bends north."
+            })
+            {
+                output += sanitizer.Append(fragment);
+            }
+
+            output += sanitizer.Flush();
+
+            Assert.Equal("The gate opens.\n\nThe road bends north.", output.Trim());
+        }
+
+        [Fact]
         public void KeepsOrdinaryProseThatResemblesMarkers()
         {
             Assert.Equal(
@@ -336,6 +375,29 @@ namespace PathOfTheInfiniteCore.Tests
             Assert.DoesNotContain("?", result);
             Assert.Contains("The gate opens.", result);
             Assert.Contains("The road waits.", result);
+        }
+
+        [Fact]
+        public void KeepsSpacesAndPunctuationSplitAcrossFragments()
+        {
+            // Streamed fragments are often a lone comma, period, or space. The
+            // sanitizer used to treat those as punctuation-only lines and drop
+            // them, gluing words together ("at the" became "atthe").
+            var sanitizer = new StoryTextSanitizer();
+            var output = string.Empty;
+
+            foreach (var fragment in new[]
+            {
+                "He", " pauses", " at", " the", " end", ",", " his",
+                " heart", ".", " The", " path"
+            })
+            {
+                output += sanitizer.Append(fragment);
+            }
+
+            output += sanitizer.Flush();
+
+            Assert.Equal("He pauses at the end, his heart. The path", output);
         }
     }
 }
