@@ -60,19 +60,28 @@
                          Rows="1"
                          VerticalAlignment="Top"/>
 
-            <ScrollViewer x:Name="StoryPanel"
-                          Grid.Row="2"
-                          VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled"
-                          Visibility="Collapsed">
-                <TextBlock x:Name="StoryText"
-                           TextWrapping="Wrap"
-                           FontFamily="Georgia"
-                           FontSize="15"
-                           LineHeight="22"
-                           Foreground="#28211A"
-                           Margin="4"/>
-            </ScrollViewer>
+            <!-- A read-only TextBox rather than a TextBlock: the story is
+                 selectable and Ctrl+C works, while it still looks like a page
+                 (transparent background, no border, no caret). -->
+            <Border x:Name="StoryPanel"
+                    Grid.Row="2"
+                    Visibility="Collapsed">
+                <TextBox x:Name="StoryText"
+                         IsReadOnly="True"
+                         IsReadOnlyCaretVisible="False"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto"
+                         HorizontalScrollBarVisibility="Disabled"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         FocusVisualStyle="{x:Null}"
+                         FontFamily="Georgia"
+                         FontSize="15"
+                         Foreground="#28211A"
+                         Padding="4"
+                         Cursor="IBeam"/>
+            </Border>
 
             <StackPanel x:Name="BattlePager" Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,6,0,0">
                 <controls:ImageButton x:Name="PrevButton" Source="/Assets/Icons/Back.png" Width="50" Height="50" OnClick="Prev_Click"/>

@@ -1,5 +1,8 @@
+using System.Text;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 
@@ -18,6 +21,9 @@ namespace PathOfTheInfinite.Controls;
 /// Intended use: call <see cref="AppendToken"/> once per token as it streams in from
 /// generation. The reveal animation gives slow generation a deliberate, atmospheric
 /// justification rather than feeling like lag — see the original ask this was built for.
+///
+/// A WPF TextBlock cannot be selected, so the whole page is copied instead: right-click
+/// for "Copy story", or click the text and press Ctrl+C.
 /// </summary>
 public class BurningTextBlock : TextBlock
 {
@@ -28,6 +34,19 @@ public class BurningTextBlock : TextBlock
     public Color InkColor { get; set; } = Color.FromRgb(0x28, 0x21, 0x1A);
 
     public int RevealMilliseconds { get; set; } = 600;
+
+    public BurningTextBlock()
+    {
+        // TextBlock has no text selection, so offer a copy path on the page.
+        Focusable = true;
+        var copy = new MenuItem { Header = "Copy story" };
+        copy.Click += (_, _) => CopyAll();
+        ContextMenu = new ContextMenu { Items = { copy } };
+        KeyDown += OnKeyDown;
+        // A plain TextBlock does not take focus on click, so Ctrl+C would never
+        // reach the handler without this.
+        MouseLeftButtonDown += (_, _) => Focus();
+    }
 
     public void AppendToken(string token)
     {
@@ -48,4 +67,44 @@ public class BurningTextBlock : TextBlock
 
     /// <summary>Starts a fresh page of text — clears prior runs.</summary>
     public void ClearPage() => Inlines.Clear();
+
+    /// <summary>The page's text, without any markup, ready for the clipboard.</summary>
+    public string StoryText
+    {
+        get
+        {
+            var builder = new StringBuilder();
+            foreach (var inline in Inlines)
+            {
+                if (inline is Run run) builder.Append(run.Text);
+            }
+            return builder.ToString();
+        }
+    }
+
+    /// <summary>Copies the whole page. Ctrl+C and the context menu both land here.</summary>
+    public void CopyAll()
+    {
+        var text = StoryText;
+        if (string.IsNullOrWhiteSpace(text)) return;
+
+        try
+        {
+            Clipboard.SetText(text);
+        }
+        catch
+        {
+            // The clipboard can be briefly locked by another process; a copy
+            // that fails must never break the story view.
+        }
+    }
+
+    private void OnKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.C && (Keyboard.Modifiers & ModifierKeys.Control) != 0)
+        {
+            CopyAll();
+            e.Handled = true;
+        }
+    }
 }
