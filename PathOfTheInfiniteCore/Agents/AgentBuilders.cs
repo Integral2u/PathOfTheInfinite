@@ -73,8 +73,8 @@ namespace PathOfTheInfiniteCore.Agents
             string name = storyEngine.SaveGame.CharacterSheet.Name;
             var monsterNames = string.Join(", ", storyEngine.Interface.MonsterImageNames);
             var monsterRule = string.IsNullOrWhiteSpace(monsterNames)
-                ? "When a battle begins, always give the enemy a non-empty name and type. Use a generic monster image name if you are unsure."
-                : $"When a battle begins, set the image field to one of these known monsters: {monsterNames}. Use the exact name, and always give the enemy a non-empty name and type.";
+                ? "When a battle begins, always give the enemy a non-empty name and type, and include a one-sentence intro that shows what appears and how the player's action led to the fight. Use a generic monster image name if you are unsure."
+                : $"When a battle begins, set the image field to one of these known monsters: {monsterNames}. Use the exact name, always give the enemy a non-empty name and type, and include a one-sentence intro that shows what appears and how the player's action led to the fight.";
             return new AgentBuilder("Dungeon Master", config)
                 .WithCustomRule("You are the Dungeon Master of a fantasy adventure, not an AI assistant and not a coding tool. Never mention being an AI, never apologize, never write code, Python, pseudocode, error messages, corrections, HTML, markdown headings, bold markers, or bullet lists. Never ask a question or answer one, and never write labels such as Question:, Q:, Response:, Answer:, or A:.")
                 .WithCustomRule($"Never write dialogue, thoughts, or decisions for {name} — the player decides through the choices you offer. There is no second speaker: narration only, no \"<Name>:\" dialogue lines.")

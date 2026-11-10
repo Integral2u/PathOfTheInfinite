@@ -359,6 +359,12 @@ namespace PathOfTheInfiniteCore
             if (storyAction)
                 await GameStateView.BeginStoryPageAsync();
 
+            // A chosen fight also needs a line on the page first: the battle
+            // view only fills the right-hand page, so without this the player
+            // sees the previous scene and then a battle with no explanation.
+            if (choice.Action is BattleAction chosenBattle)
+                await ShowBattleLeadInAsync(null, chosenBattle.Enemy.Name, ct);
+
             var outcome = choice.Action switch
             {
                 BattleAction battle => await RunBattleAsync(battle, ct),
@@ -1083,6 +1089,7 @@ namespace PathOfTheInfiniteCore
                 switch (tool)
                 {
                     case "begin_combat" when args is not null:
+                        await ShowBattleLeadInAsync(ReadString(args, "intro"), ReadString(args, "name"), ct);
                         result = await RunBattleFromArgsAsync(args, ct);
                         _postActionPending = true;
                         return result;
@@ -1131,6 +1138,79 @@ namespace PathOfTheInfiniteCore
             var outcome = await RunBattleAsync(new BattleAction(enemy), ct);
             SaveGame.PendingBattle = null;
             return outcome.Summary;
+        }
+
+        /// <summary>
+        /// Puts one line of explanation on the story page before a fight, so a
+        /// battle never begins out of nowhere. The DM's own <c>intro</c> is
+        /// preferred; when it gives none, the Battle Narrator is asked for a
+        /// single sentence; when that fails, a plain line still names the foe.
+        /// </summary>
+        private async Task ShowBattleLeadInAsync(string? intro, string? enemyName, CancellationToken ct)
+        {
+            var foe = string.IsNullOrWhiteSpace(enemyName) ? "A lurking foe" : enemyName.Trim();
+            var leadIn = NormalizeLeadIn(intro);
+
+            if (string.IsNullOrWhiteSpace(leadIn))
+            {
+                await GameStateView.SetThinkingAsync(true);
+                try
+                {
+                    var prompt = Phase("BATTLE INTRO", $"""
+                        Player: {SaveGame.CharacterSheet.Name}
+                        Enemy: {foe}
+
+                        Scene:
+                        {_lastScene}
+
+                        A fight is about to begin. In one short sentence, show the
+                        enemy appearing and how the player's last action led to it.
+                        Do not describe rolls or the fight itself.
+                        """);
+                    var turn = await InvokeAgentAsync(
+                        GetBattleNarrator(false),
+                        _battleNarratorBase ??= await CreateBaseAsync(GetBattleNarrator(false)),
+                        prompt,
+                        appendToStory: false,
+                        ct);
+                    leadIn = NormalizeLeadIn(turn.Text);
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch
+                {
+                    // A missing intro must never stop the fight from starting.
+                    leadIn = string.Empty;
+                }
+                finally
+                {
+                    await GameStateView.SetThinkingAsync(false);
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(leadIn))
+                leadIn = $"{foe} blocks the way.";
+
+            await GameStateView.AppendStoryAsync(leadIn + " ");
+            SaveGame.Story.AddBeat(leadIn);
+            SaveGame.StorySegments.Add(new StorySegment
+            {
+                Text = leadIn,
+                Kind = "result",
+                Turn = SaveGame.Turn,
+                Book = SaveGame.CharacterSheet.Level + 1
+            });
+        }
+
+        /// <summary>Cleans a lead-in and keeps it to a single short sentence.</summary>
+        private static string NormalizeLeadIn(string? text)
+        {
+            var clean = StoryTextSanitizer.Clean(text);
+            return string.IsNullOrWhiteSpace(clean)
+                ? string.Empty
+                : BattleNarration.Shorten(clean, maxWords: 40);
         }
 
         private async Task<string> RunChanceFromArgsAsync(JsonObject args, CancellationToken ct)
@@ -1286,7 +1366,9 @@ namespace PathOfTheInfiniteCore
 
                 {EndingGuidance()}
 
-                Decide the consequence. If a fight begins, call begin_combat.
+                Decide the consequence. If a fight begins, call begin_combat and put
+                a one-sentence intro on it that shows what appears and how the
+                player's action led to the fight.
                 If a dice contest begins, call start_chance.
                 If the story continues, call relay_summary with a one-sentence summary.
                 If the story ends, call end_adventure.

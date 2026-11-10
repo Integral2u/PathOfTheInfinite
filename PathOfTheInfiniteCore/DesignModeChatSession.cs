@@ -164,6 +164,7 @@ namespace PathOfTheInfiniteCore
             "RESOLVE" => "You move carefully, and the way ahead is clear.",
             "NARRATE" => "The attempt succeeds, though not without cost.",
             "BATTLE" => "Steel meets claw. The exchange is brief and brutal.",
+            "BATTLE INTRO" => "A figure steps from the shadows, weapon drawn and eyes fixed on you.",
             "AFTER" => "The enemy is down. The road waits.",
             _ => string.Empty
         };
@@ -183,6 +184,7 @@ namespace PathOfTheInfiniteCore
             "RESOLVE" => "You move carefully, and the way ahead is clear.",
             "NARRATE" => "The attempt succeeds, though not without cost. You steady yourself and look for the next way forward.",
             "BATTLE" => "Steel meets claw. The exchange is brief and brutal.",
+            "BATTLE INTRO" => "A figure steps from the shadows, weapon drawn and eyes fixed on you.",
             "AFTER" => "The enemy is down. The road waits.",
             "REWARD" => "The path opens, and something within you sharpens.",
             _ when AgentWriter == AgentTypes.Compactor => "The story so far: the traveller approached the watchtower, overcame a guardian, and found a market beyond the ridge.",

@@ -30,11 +30,12 @@ namespace PathOfTheInfiniteCore.Agents
             [ToolDesc("Set true only when the action resolved or avoided a pending battle.")] bool encounterResolved = false)
             => "ok";
 
-        [ToolDesc("Begin a story-forced combat. A battle option must be fought to resolution; only an explicit non-combat choice avoids it.")]
+        [ToolDesc("Begin a story-forced combat. A battle option must be fought to resolution; only an explicit non-combat choice avoids it. Always include an intro sentence so the fight does not start without an explanation.")]
         public string begin_combat(
             [ToolDesc("Enemy name.")] string name,
             [ToolDesc("Enemy type, e.g. humanoid, beast, undead.")] string type = "humanoid",
-            [ToolDesc("Optional monster image name, e.g. Goblin, Wolf, Dragon.")] string? image = null)
+            [ToolDesc("Optional monster image name, e.g. Goblin, Wolf, Dragon.")] string? image = null,
+            [ToolDesc("One sentence that shows what appears and how the player's action led to this fight.")] string? intro = null)
             => "ok";
 
         [ToolDesc("Start a dice-based chance game for a chest, reward, or trap. Types: OutRollChallenger, FirstTo, ReachTarget.")]
