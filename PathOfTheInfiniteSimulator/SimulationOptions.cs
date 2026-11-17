@@ -33,6 +33,15 @@ namespace PathOfTheInfiniteSimulator
         public bool Deterministic { get; init; }
         public ToolCallRecoveryMode ToolRecovery { get; init; } = ToolCallRecoveryMode.Lenient;
 
+        /// <summary>Dev-only: write the agents' exact system prompts to this folder and exit.</summary>
+        public string? DumpPromptsPath { get; init; }
+        /// <summary>Hero name used in the dumped prompts (defaults to Kaelen).</summary>
+        public string? HeroName { get; init; }
+        /// <summary>Folder of monster images whose names seed the DM's image rule.</summary>
+        public string? MonsterAssets { get; init; }
+        /// <summary>Tool-call contract the dumped prompts teach (defaults to Qwen).</summary>
+        public ToolCallFormat ToolFormat { get; init; } = ToolCallFormat.Qwen;
+
         public bool IsRealModel => !string.IsNullOrWhiteSpace(ModelPath);
 
         public const string Usage = """
@@ -58,6 +67,10 @@ namespace PathOfTheInfiniteSimulator
               --minimal-prompts      Use SharpMind's default agent prompt rules
               --deterministic        Greedy sampling for every agent (repeatable comparisons)
               --tool-recovery <mode> strict, lenient (default), or loose tool-call recovery
+              --dump-prompts <dir>   Write the agents' exact system prompts and exit
+              --hero-name <name>     Hero name for --dump-prompts (default Kaelen)
+              --monster-assets <dir> Monster image folder for --dump-prompts
+              --tool-format <name>   Tool contract for --dump-prompts (default qwen)
               --help                 Show this help
             """;
 
@@ -121,6 +134,18 @@ namespace PathOfTheInfiniteSimulator
                     case "--tool-recovery":
                         options = options with { ToolRecovery = ParseRecovery(NextValue(args, ref i, arg)) };
                         break;
+                    case "--dump-prompts":
+                        options = options with { DumpPromptsPath = NextValue(args, ref i, arg) };
+                        break;
+                    case "--hero-name":
+                        options = options with { HeroName = NextValue(args, ref i, arg) };
+                        break;
+                    case "--monster-assets":
+                        options = options with { MonsterAssets = NextValue(args, ref i, arg) };
+                        break;
+                    case "--tool-format":
+                        options = options with { ToolFormat = ParseToolFormat(NextValue(args, ref i, arg)) };
+                        break;
                     default:
                         throw new ArgumentException($"Unknown option: {arg}");
                 }
@@ -168,5 +193,10 @@ namespace PathOfTheInfiniteSimulator
             => Enum.TryParse<ToolCallRecoveryMode>(value, true, out var result)
                 ? result
                 : throw new ArgumentException($"Unknown tool recovery mode: {value}");
+
+        private static ToolCallFormat ParseToolFormat(string value)
+            => Enum.TryParse<ToolCallFormat>(value, true, out var result)
+                ? result
+                : throw new ArgumentException($"Unknown tool format: {value}");
     }
 }

@@ -20,6 +20,9 @@ if (options.ShowHelp)
     return 0;
 }
 
+if (!string.IsNullOrWhiteSpace(options.DumpPromptsPath))
+    return PromptDumper.Run(options);
+
 var report = await SimulationRunner.RunAsync(options);
 SimulationRunner.PrintSummary(report);
 
