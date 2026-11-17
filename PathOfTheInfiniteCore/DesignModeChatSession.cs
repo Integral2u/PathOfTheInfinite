@@ -60,6 +60,14 @@ namespace PathOfTheInfiniteCore
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
         public string GetFormattedPrompt() => string.Empty;
         public ChatSessionSnapshot GetSnapshot() => new() { History = [.. _history] };
+        public void RestorePrefix(ChatSessionSnapshot snapshot, IReadOnlyList<ChatMessage> history)
+        {
+            // Design mode has no KV cache or agent builder: the caller's history
+            // is the whole prompt, so replay it verbatim.
+            ArgumentNullException.ThrowIfNull(history);
+            _history.Clear();
+            _history.AddRange(history);
+        }
         public void InitializeChat(IProgress<float>? progress = null) => progress?.Report(1f);
         public void Interrupt() { }
         public void LoadSnapshot(ChatSessionSnapshot snapshot)
