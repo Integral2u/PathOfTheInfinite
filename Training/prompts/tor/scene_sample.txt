@@ -1,0 +1,20 @@
+[PHASE:SCENE]
+Story so far:
+You entered the wood at dusk.
+
+Last result:
+none
+
+Turn 3/40.
+
+Write the next scene in 1-2 short paragraphs (about 70-100 words,
+never more than 120 words). Start where the last result left off and
+show what happens next because of the player's action; do not recap.
+End at a decision point, but do not write the player's choice or the
+scene that follows it.
+This is a fantasy story, not a coding or technical task: never write
+code, Python, pseudocode, error messages, or corrections.
+Start with new narration. Do not repeat the opening, the story so far,
+these instructions, or any heading/label. Plain prose only.
+Never write a choice menu, options, a question to the player, or labels
+such as Choice Point:, Choices:, A Decision:, Option 1:, or Background:.

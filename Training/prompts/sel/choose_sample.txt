@@ -1,0 +1,19 @@
+[PHASE:CHOOSE]
+Scene:
+A stone bridge arches over a black rush of water.
+
+Character: Sel the Knight
+Abilities: convince, second wind
+Situational items: Rope, Torch
+Story so far:
+You entered the wood at dusk.
+
+Turn 3/40.
+
+Present the player's choices with present_choices. Use one choice per line: id|label|actionType|detail.
+Give 2-4 distinct choices, preferably 3, that follow directly from the scene.
+Never present a single option, never only Continue, and never only a battle.
+Include at least one non-combat option. Action types: story, check, chance, battle, shop, end.
+On this turn call present_choices and nothing else: do not call begin_combat,
+start_chance, relay_summary, or end_adventure. A battle belongs in the choices,
+as one option among several.

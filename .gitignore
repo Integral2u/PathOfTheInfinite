@@ -49,6 +49,10 @@ logs/
 sim-*.json
 simulation-*.json
 
+# Training helper output
+__pycache__/
+*.pyc
+
 # OS / editor noise
 Thumbs.db
 .DS_Store
