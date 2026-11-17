@@ -8,7 +8,7 @@ small local model the two things the game actually asks of it:
    `ToolCallFormat.Qwen` teaches (`{"name":...,"arguments":{...}}`, no wrapper).
 2. **The house prose style** — 70–100-word scenes, one-sentence battle beats, and
    80-word prologues in the terse second-person voice of the Fighting Fantasy
-   books in `..\..\Path of the Infinite\Sample Books` (style only; nothing is
+   books in `..\Sample Books` (style only; nothing is
    copied from them).
 
 Training is the *last* resort. The app works untrained; this corpus exists to make
