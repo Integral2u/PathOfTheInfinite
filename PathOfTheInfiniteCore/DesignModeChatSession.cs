@@ -4,6 +4,7 @@ using SharpMind.Inference.Chat;
 using SharpMind.Inference.Chat.PromptFormatters;
 using SharpMind.Model;
 using SharpMind.Tokenization;
+using System.IO.Abstractions;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -30,6 +31,8 @@ namespace PathOfTheInfiniteCore
 
         public int LastPrefillTokenCount => 0;
         public Func<string, JsonObject, CancellationToken, Task<ToolRequestResult>>? ProcessToolRequest { get; set; }
+        public IFileSystem FileSystem => throw new NotSupportedException("Design mode does not use a file system.");
+        public HttpMessageHandler NetworkHandler => throw new NotSupportedException("Design mode does not use a network handler.");
         public string? ToolDefinitionsJson { get; set; }
         public ToolCallRecoveryMode ToolCallRecovery { get; set; } = ToolCallRecoveryMode.Lenient;
         public int MaxTokens { get; set; }
