@@ -191,7 +191,7 @@ namespace PathOfTheInfiniteCore
             else
                 await GameStateView.SetStoryLoadingAsync(true);
 
-            var scene = await InvokeAgentAsync(GetStoryArcWriter(), null, BuildScenePrompt(), appendToStory: true, ct);
+            var scene = await InvokeAgentAsync(GetStoryArcWriter(), null, BuildScenePrompt(), appendToStory: true, ct, guard: CreateSceneGuard());
             await GameStateView.SetStoryLoadingAsync(false);
 
             // If the sanitizer removed a derailed reply, keep the page readable
@@ -1282,6 +1282,18 @@ namespace PathOfTheInfiniteCore
             return $"Turn {SaveGame.Turn}/{target}.";
         }
 
+        private StoryNarrativeGuard CreateSceneGuard()
+        {
+            var prior = new List<string?>();
+            if (!string.IsNullOrWhiteSpace(SaveGame.Prologue))
+                prior.Add(SaveGame.Prologue);
+            prior.AddRange(SaveGame.StorySegments
+                .Where(segment => segment.Kind == "scene")
+                .TakeLast(8)
+                .Select(segment => segment.Text));
+            return StoryNarrativeGuard.ForScene(prior);
+        }
+
         private string BuildScenePrompt()
         {
             var summary = SaveGame.Story.Summary.Count == 0
@@ -1459,7 +1471,7 @@ namespace PathOfTheInfiniteCore
             return null;
         }
 
-        private async Task<AgentTurn> InvokeAgentAsync(IChatSession session, ChatSessionSnapshot? baseSnapshot, string prompt, bool appendToStory, CancellationToken ct, bool raw = false)
+        private async Task<AgentTurn> InvokeAgentAsync(IChatSession session, ChatSessionSnapshot? baseSnapshot, string prompt, bool appendToStory, CancellationToken ct, bool raw = false, StoryNarrativeGuard? guard = null)
         {
             var started = DateTime.UtcNow;
             Trace?.Invoke($"Agent turn start ({prompt.Length} chars)");
@@ -1506,6 +1518,15 @@ namespace PathOfTheInfiniteCore
                     var clean = sanitizer.Append(token);
                     if (clean.Length == 0) continue;
 
+                    if (guard is not null)
+                    {
+                        var accepted = guard.Append(clean);
+                        if (accepted.Length == 0) continue;
+                        text.Append(accepted);
+                        if (appendToStory) await GameStateView.AppendStoryAsync(accepted);
+                        continue;
+                    }
+
                     text.Append(clean);
                     if (appendToStory) await GameStateView.AppendStoryAsync(clean);
                 }
@@ -1522,7 +1543,16 @@ namespace PathOfTheInfiniteCore
             if (!raw)
             {
                 var tail = sanitizer.Flush();
-                if (tail.Length > 0)
+                if (guard is not null)
+                {
+                    var acceptedTail = guard.Append(tail) + guard.Flush();
+                    if (acceptedTail.Length > 0)
+                    {
+                        text.Append(acceptedTail);
+                        if (appendToStory) await GameStateView.AppendStoryAsync(acceptedTail);
+                    }
+                }
+                else if (tail.Length > 0)
                 {
                     text.Append(tail);
                     if (appendToStory) await GameStateView.AppendStoryAsync(tail);
@@ -2010,7 +2040,7 @@ namespace PathOfTheInfiniteCore
                     if (history.Length > 0 && history[^1].Role == ChatRole.Agent && !string.IsNullOrWhiteSpace(history[^1].Content))
                     {
                         var rawPrologue = history[^1].Content;
-                        var cleanedPrologue = StoryTextSanitizer.Clean(rawPrologue);
+                        var cleanedPrologue = StoryNarrativeGuard.CleanPrologue(rawPrologue);
 
                         // A small model occasionally answers with only a chat
                         // preamble ("Create a fictional world… Sure, I can…").

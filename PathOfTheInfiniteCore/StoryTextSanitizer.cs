@@ -72,6 +72,7 @@ namespace PathOfTheInfiniteCore
         private static readonly string[] LeadingLabelPrefixes =
         [
             "prologue",
+            "opening",
             "scene",
             "chapter",
             "story so far",
@@ -145,6 +146,8 @@ namespace PathOfTheInfiniteCore
             "background:",
             "the story so far:",
             "story so far:",
+            "opening (already shown",
+            "already shown to the player",
             "please summarize",
             "summarize what's happening",
             "the narrative describes",
@@ -170,6 +173,15 @@ namespace PathOfTheInfiniteCore
             "youre an ai",
             "you're an ai",
             "are you an ai",
+            // Tool-budget and refusal chatter that some chat templates append
+            // when the loop is cut off; it is never part of the story.
+            "you have used all the tool calls",
+            "answer the user now",
+            "from the tool results above",
+            "do not call any more tools",
+            "i'm sorry, but i don't have access",
+            "i do not have access to the necessary tools",
+            "i don't have access to the necessary tools",
         ];
 
         private readonly StringBuilder _pending = new();

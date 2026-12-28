@@ -156,6 +156,75 @@ public sealed class ChoiceSetRepairTests
     }
 
     [Fact]
+    public void CompliantThreeOptionSetWithoutContinue_IsUntouched()
+    {
+        var options = new List<ChoiceOption>
+        {
+            Story("a", "Search the ruins"),
+            new("b", "Check for traps", new CheckAction("Skill", 8)),
+            Story("c", "Call out")
+        };
+
+        var result = ChoiceSetRepair.EnsureMinimumChoices(options, null);
+
+        Assert.Same(options, result);
+        Assert.Equal(3, result.Count);
+        Assert.DoesNotContain(result, option => option.Label == "Continue");
+    }
+
+    [Fact]
+    public void AllBattleOptionsWithoutPending_GainsNonCombatContinue()
+    {
+        var enemy = new EnemySpec("Goblin");
+        var options = new List<ChoiceOption>
+        {
+            Battle("f1", "Fight the goblin", enemy),
+            Battle("f2", "Fight the wolf", enemy),
+            Battle("f3", "Fight the bandit", enemy)
+        };
+
+        var result = ChoiceSetRepair.EnsureMinimumChoices(options, null);
+
+        Assert.Equal(4, result.Count);
+        Assert.Contains(result, option => option.ActionType == ActionType.Story && option.Label == "Continue");
+    }
+
+    [Fact]
+    public void OversizedChoiceSet_IsCappedAtFour()
+    {
+        var options = new List<ChoiceOption>
+        {
+            Story("a", "One"),
+            Story("b", "Two"),
+            Story("c", "Three"),
+            Story("d", "Four"),
+            Story("e", "Five")
+        };
+
+        var result = ChoiceSetRepair.EnsureMinimumChoices(options, null);
+
+        Assert.Equal(ChoiceSetRepair.MaxChoices, result.Count);
+        Assert.Equal(["a", "b", "c", "d"], result.Select(option => option.Id));
+    }
+
+    [Fact]
+    public void DuplicateChoiceLabels_AreRemoved()
+    {
+        var options = new List<ChoiceOption>
+        {
+            Story("a", "Search the ruins"),
+            Story("b", "search the ruins"),
+            Story("c", "Call out")
+        };
+
+        var result = ChoiceSetRepair.EnsureMinimumChoices(options, null);
+
+        Assert.Equal(3, result.Count);
+        Assert.Equal(3, result.Select(option => option.Label.ToLowerInvariant()).Distinct().Count());
+        Assert.Contains(result, option => option.Label == "Continue");
+    }
+
+    [Fact]
     public void PendingBattle_IsPaddedWithAvoidanceCheckNotStoryOptions()
     {
         var enemy = new EnemySpec("Goblin");
@@ -199,5 +268,27 @@ public sealed class ChoiceSetRepairTests
 
         Assert.Same(options, result);
         Assert.Equal(2, result.Count);
+    }
+
+    [Fact]
+    public void PendingBattle_OversizedSet_IsCappedAtFourWithEnabledOptionsKept()
+    {
+        var enemy = new EnemySpec("Goblin");
+        var options = new List<ChoiceOption>
+        {
+            Story("a", "Go north"),
+            Battle("fight", "Fight the goblin", enemy),
+            Story("b", "Wait"),
+            Story("c", "Look around"),
+            Story("d", "Call out")
+        };
+        options = ChoiceSetRepair.ApplyPendingBattleAvailability(options, Pending(enemy));
+
+        var result = ChoiceSetRepair.EnsureMinimumChoices(options, Pending(enemy));
+
+        Assert.Equal(ChoiceSetRepair.MaxChoices, result.Count);
+        Assert.Contains(result, option => option.Id == "fight" && option.Enabled);
+        Assert.Contains(result, option => option.Id == "slip-away" && option.Enabled);
+        Assert.Equal(2, result.Count(option => option.Enabled));
     }
 }

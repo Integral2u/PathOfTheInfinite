@@ -378,6 +378,32 @@ namespace PathOfTheInfiniteCore.Tests
         }
 
         [Fact]
+        public void DropsToolBudgetAndApologyTail()
+        {
+            const string prose =
+                "Sim the Knight stood atop the crumbling stone bridge, the wind howling through the jagged cliffs. " +
+                "The land was cursed, marked by forgotten ruins and whispers of a long-forgotten evil.";
+            var result = StoryTextSanitizer.Clean(
+                prose + "\n\n" +
+                "You have used all the tool calls allowed for this request. Answer the user now, in plain prose, from the tool results above. Do not call any more tools.\n" +
+                "I'm sorry, but I don't have access to the necessary tools to generate the scene.");
+
+            Assert.Equal(prose, result);
+        }
+
+        [Fact]
+        public void DropsEchoedOpeningContextTail()
+        {
+            var result = StoryTextSanitizer.Clean(
+                "The knight stepped into the mist. The trees whispered.\n\n" +
+                "Opening (already shown to the player; context only, never copy or paraphrase its sentences):\n" +
+                "In the heart of the ancient forest, a knight waited.\n\n" +
+                "The knight stepped into the mist.");
+
+            Assert.Equal("The knight stepped into the mist. The trees whispered.", result);
+        }
+
+        [Fact]
         public void KeepsSpacesAndPunctuationSplitAcrossFragments()
         {
             // Streamed fragments are often a lone comma, period, or space. The

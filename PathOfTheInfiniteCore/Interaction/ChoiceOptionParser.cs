@@ -374,7 +374,7 @@ namespace PathOfTheInfiniteCore.Interaction
         private static bool TryCreate(string id, string label, string? actionType, string? detail, out ChoiceOption option)
         {
             option = null!;
-            var trimmedLabel = label?.Trim() ?? string.Empty;
+            var trimmedLabel = StoryNarrativeGuard.StripChoicePrefix(label);
             var trimmedId = id?.Trim() ?? string.Empty;
 
             if (trimmedLabel.Length == 0)

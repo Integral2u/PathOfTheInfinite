@@ -54,10 +54,13 @@ namespace PathOfTheInfiniteCore.Interaction
         }
 
         /// <summary>
-        /// Guarantees a real decision. A normal set gets Continue first and
-        /// non-combat alternatives after it. A pending battle keeps the fight but
-        /// gains a check to avoid it, because story options are inactive while a
-        /// battle is pending. Call this after <see cref="EnsurePlayable"/>.
+        /// Keeps a normal set within 2-4 distinct choices and guarantees at least
+        /// one non-combat option. A set that already has three distinct options
+        /// including a non-combat choice is left exactly as the model wrote it;
+        /// Continue is only inserted when the set is short or has no non-combat
+        /// choice. A pending battle keeps the fight but gains a check to avoid it,
+        /// because story options are inactive while a battle is pending. Call this
+        /// after <see cref="EnsurePlayable"/>.
         /// </summary>
         public static List<ChoiceOption> EnsureMinimumChoices(
             List<ChoiceOption> options,
@@ -75,15 +78,55 @@ namespace PathOfTheInfiniteCore.Interaction
                     trace?.Invoke("Pending-battle choice set repaired with an avoidance check");
                 }
 
+                // Disabled story options may still be shown, but the set as a
+                // whole must stay distinct and within the four-choice limit.
+                var pendingSeen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                if (options.RemoveAll(option => !pendingSeen.Add(NormalizeLabel(option.Label))) > 0)
+                    trace?.Invoke("Pending-battle choice set removed duplicate option(s)");
+
+                if (options.Count > MaxChoices)
+                {
+                    var kept = options.Where(option => option.Enabled)
+                        .Concat(options.Where(option => !option.Enabled))
+                        .Take(MaxChoices)
+                        .ToList();
+                    options.Clear();
+                    options.AddRange(kept);
+                    trace?.Invoke($"Pending-battle choice set capped to {options.Count} option(s)");
+                }
+
                 return options;
             }
 
             var repaired = false;
-            if (!options.Any(option => option.ActionType == ActionType.Story
-                    && option.Label.Contains("continue", StringComparison.OrdinalIgnoreCase)))
-            {
-                options.Insert(0, new ChoiceOption("continue", "Continue", new StoryAction()));
+
+            // Choices must be distinct and never exceed four.
+            var seenLabels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (options.RemoveAll(option => !seenLabels.Add(NormalizeLabel(option.Label))) > 0)
                 repaired = true;
+            if (options.Count > MaxChoices)
+            {
+                options.RemoveRange(MaxChoices, options.Count - MaxChoices);
+                repaired = true;
+            }
+
+            var hasNonCombat = options.Any(option => option.ActionType != ActionType.Battle);
+            var hasContinue = options.Any(option => option.ActionType == ActionType.Story
+                && option.Label.Contains("continue", StringComparison.OrdinalIgnoreCase));
+
+            if ((options.Count < minimum && !hasContinue) || !hasNonCombat)
+            {
+                var continueOption = new ChoiceOption("continue", "Continue", new StoryAction());
+                if (!hasNonCombat && options.Count >= MaxChoices)
+                {
+                    options[^1] = continueOption;
+                    repaired = true;
+                }
+                else if (!hasContinue)
+                {
+                    options.Insert(0, continueOption);
+                    repaired = true;
+                }
             }
 
             foreach (var (id, label) in FallbackAlternatives)
@@ -104,6 +147,11 @@ namespace PathOfTheInfiniteCore.Interaction
 
             return options;
         }
+
+        public const int MaxChoices = 4;
+
+        private static string NormalizeLabel(string label)
+            => string.Join(' ', label.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
         private static readonly (string Id, string Label)[] FallbackAlternatives =
         [

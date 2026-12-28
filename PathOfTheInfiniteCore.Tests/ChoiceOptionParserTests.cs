@@ -28,6 +28,15 @@ public sealed class ChoiceOptionParserTests
     }
 
     [Fact]
+    public void ParseLines_StripsListNumbersFromLabels()
+    {
+        var options = ChoiceOptionParser.ParseLines(
+            "1|1. Take the hidden path|story|path\n2|2) Seek the chest|story|chest\n3|3 - Avoid the ambush|story|ambush");
+
+        Assert.Equal(["Take the hidden path", "Seek the chest", "Avoid the ambush"], options.Select(option => option.Label));
+    }
+
+    [Fact]
     public void ParseLines_LabelAndActionType_IsAccepted()
     {
         var options = ChoiceOptionParser.ParseLines("Fight the goblin|battle");
