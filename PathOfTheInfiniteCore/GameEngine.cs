@@ -23,8 +23,8 @@ namespace PathOfTheInfiniteCore
         /// </summary>
         public static bool DesignMode = false;
         private static readonly HttpClient client = new();
-        public static string DefaultModelName = "qwen2.5-1.5b-instruct-q8_0.gguf";
-        public static string DefaultModelUrl = "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q8_0.gguf?download=true";        
+        public static string DefaultModelName = "Qwen3-1.7B-Q4_K_M.gguf";
+        public static string DefaultModelUrl = "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf?download=true";
 
         public SaveGame CurrentGame { get; private set; }
         public GameState State { get; private set; } = GameState.BOOTSTRAP;

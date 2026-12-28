@@ -70,7 +70,8 @@ namespace PathOfTheInfiniteCore
             }
             var settings = UnResolvedLoad();
             if (!Directory.Exists(settings.DefaultModelFolder)) settings.DefaultModelFolder = AppPaths.Models;
-            var defaultModel = File.Exists(Path.Combine(settings.DefaultModelFolder, GameEngine.DefaultModelName)) ? Path.Combine(settings.DefaultModelFolder, GameEngine.DefaultModelName) : null;
+            var defaultModelPath = Path.Combine(settings.DefaultModelFolder, GameEngine.DefaultModelName);
+            var defaultModel = File.Exists(defaultModelPath) ? defaultModelPath : null;
             foreach (var agentType in Enum.GetValues<AgentTypes>())
             {
                 var agent = settings.GetAgentOptions(agentType);
@@ -78,13 +79,20 @@ namespace PathOfTheInfiniteCore
                 {
                     settings.SetAgentOptions(agentType, AgentOptions.GetDefaultFor(agentType, defaultModel));
                 }
-                else
+                else if (!File.Exists(agent.ModelPath) || IsPreviousDefaultModel(agent.ModelPath))
                 {
-                    agent.ModelPath = File.Exists(agent.ModelPath) ? agent.ModelPath : defaultModel; //Set it if it was null or missing
+                    // Move settings saved against the old shipped default onto
+                    // the new default, as well as filling in missing files.
+                    agent.ModelPath = defaultModel;
                 }
             }
             return settings;
         }
+
+        private const string PreviousDefaultModelName = "qwen2.5-1.5b-instruct-q8_0.gguf";
+
+        private static bool IsPreviousDefaultModel(string? modelPath)
+            => string.Equals(Path.GetFileName(modelPath), PreviousDefaultModelName, StringComparison.OrdinalIgnoreCase);
 
         public bool Save(out string? error)
         {
